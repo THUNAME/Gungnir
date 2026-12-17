@@ -30,7 +30,8 @@ Gungnir/
 │   └── Prediction.csv              # Target Routing Prefix Prediction file
 │   └── PredictionFRP.txt           # Prediction output file
 ├── train.py                        # Model training script
-└── Strategy.py                     # Strategy execution script
+├── Strategy.py                     # Strategy execution script
+├── mapd.py                         # MAPD baseline algorithm (IMC 2018)
 └── requirements.txt                # pip requirements
 ```
 
@@ -210,6 +211,39 @@ python tools/select_shortest_prefixes.py \
     --input /path/to/prefixes.txt \
     --output /path/to/prefixes-shortest.txt
 ```
+
+
+### 6. MAPD Baseline
+
+`mapd.py` implements the canonical Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each candidate prefix, MAPD generates one pseudo-random address in each of the 16 4-bit subprefixes `[0-f]` and labels the prefix as aliased (fully responsive) only when all 16 probes receive responses. Prefixes with fewer than 16 addresses are enumerated completely. The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, so protocol, port, ZMapv6, and non-interactive privilege settings match the rest of the repository.
+
+Two candidate-generation modes are provided:
+
+- `--mode prefix` treats every input prefix (for example, a BGP-announced prefix) as a candidate, corresponding to the paper's BGP-based probing mode.
+- `--mode hitlist` maps input IPv6 addresses to all containing `/64`, `/68`, ..., `/124` prefixes in 4-bit steps. Candidates with at least `--min-targets` targets are probed, `/64` is exempt from that minimum, and `--filtered-output` applies longest-prefix matching against discovered aliased prefixes.
+
+Example for a BGP-announced prefix list:
+
+```bash
+python mapd.py /path/to/prefixes.txt \
+    --mode prefix --protocol icmp \
+    --interface eth0 --local-ipv6 '<your-source-ipv6>' \
+    --output-json /tmp/gungnir/mapd-results.json \
+    --aliased-output /tmp/gungnir/mapd-aliased.txt
+```
+
+Example for a hitlist address list with multi-level candidates:
+
+```bash
+python mapd.py /path/to/addresses.txt \
+    --mode hitlist --hitlist-lengths 64,68,72,76,80,84,88,92,96,100,104,108,112,116,120,124 \
+    --min-targets 100 --protocol tcp --port 80 \
+    --interface eth0 --local-ipv6 '<your-source-ipv6>' \
+    --output-json /tmp/gungnir/mapd-hitlist.json \
+    --filtered-output /tmp/gungnir/hitlist-non-aliased.txt
+```
+
+The default acceptance threshold is 100% (`--response-threshold 1.0`, i.e. 16/16 responses). The JSON output records per-candidate probe and response counts, discovered aliased prefixes, total probe packets, and the equivalent 16-probe budget units.
 
 
 ## Acknowledgement
