@@ -22,7 +22,9 @@ NVIDIA GeForce RTX 4090
 ```
 Gungnir/
 ├── data/
-│   └── as_org_categeory.py         # Data Lookup Table
+│   ├── as_org_categeory.py         # Data Lookup Table
+│   ├── latestv6.dat                # Current IPv6 BGP snapshot (270,262 prefixes with origin ASN)
+│   └── target_bgp_prefixes.txt     # Current target BGP prefixes (270,262 CIDRs, one per line)
 ├── make_Population/                # Preparation Data generation module
 │   └── make_Population.py          # Preparation Data generation script
 │   └── Config.py 
@@ -37,7 +39,8 @@ Gungnir/
 
 
 ### Preparation
-- Import the IP-ASN32-DAT file into the ```data/20250123.1600.dat```.(https://archive.routeviews.org/route-views6/bgpdata/)
+- The repository includes the current IPv6 BGP snapshot in `data/latestv6.dat` (converted on 2026-12-12, 270,262 IPv6 prefixes with origin ASNs from RouteViews) and the matching plain prefix list in `data/target_bgp_prefixes.txt` (270,262 unique CIDRs).
+- To refresh the BGP snapshot, import an IP-ASN32-DAT file into `data/latestv6.dat` (https://archive.routeviews.org/route-views6/bgpdata/) and update `data/target_bgp_prefixes.txt` from the IPv6 entries.
 - Import the seeded data into the ```data/FRPseed``` folder classified by active type.
 
 
