@@ -33,7 +33,7 @@ Gungnir/
 │   └── PredictionFRP.txt           # Prediction output file
 ├── train.py                        # Model training script
 ├── Strategy.py                     # Strategy execution script
-├── mapd.py                         # MAPD baseline algorithm (IMC 2018)
+├── MAPD/                           # MAPD baseline implementation, scripts, and five-protocol results
 └── requirements.txt                # pip requirements
 ```
 
@@ -218,7 +218,7 @@ python tools/select_shortest_prefixes.py \
 
 ### 6. MAPD Baseline
 
-`mapd.py` implements the canonical Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each candidate prefix, MAPD generates one pseudo-random address in each of the 16 4-bit subprefixes `[0-f]` and labels the prefix as aliased (fully responsive) only when all 16 probes receive responses. Prefixes with fewer than 16 addresses are enumerated completely. The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, so protocol, port, ZMapv6, and non-interactive privilege settings match the rest of the repository.
+`MAPD/mapd.py` implements the canonical Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each candidate prefix, MAPD generates one pseudo-random address in each of the 16 4-bit subprefixes `[0-f]` and labels the prefix as aliased (fully responsive) only when all 16 probes receive responses. Prefixes with fewer than 16 addresses are enumerated completely. The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, so protocol, port, ZMapv6, and non-interactive privilege settings match the rest of the repository. The folder also bundles a `zmapv6_runtime.py` copy, the five-protocol runner and UDP/53 compatibility wrapper under `MAPD/scripts/`, and the full-run results under `MAPD/results/` (see `MAPD/README.md`).
 
 Two candidate-generation modes are provided:
 
@@ -228,7 +228,7 @@ Two candidate-generation modes are provided:
 Example for a BGP-announced prefix list:
 
 ```bash
-python mapd.py /path/to/prefixes.txt \
+python MAPD/mapd.py /path/to/prefixes.txt \
     --mode prefix --protocol icmp \
     --interface eth0 --local-ipv6 '<your-source-ipv6>' \
     --output-json /tmp/gungnir/mapd-results.json \
@@ -238,7 +238,7 @@ python mapd.py /path/to/prefixes.txt \
 Example for a hitlist address list with multi-level candidates:
 
 ```bash
-python mapd.py /path/to/addresses.txt \
+python MAPD/mapd.py /path/to/addresses.txt \
     --mode hitlist --hitlist-lengths 64,68,72,76,80,84,88,92,96,100,104,108,112,116,120,124 \
     --min-targets 100 --protocol tcp --port 80 \
     --interface eth0 --local-ipv6 '<your-source-ipv6>' \
@@ -246,7 +246,7 @@ python mapd.py /path/to/addresses.txt \
     --filtered-output /tmp/gungnir/hitlist-non-aliased.txt
 ```
 
-The default acceptance threshold is 100% (`--response-threshold 1.0`, i.e. 16/16 responses). The JSON output records per-candidate probe and response counts, discovered aliased prefixes, total probe packets, and the equivalent 16-probe budget units.
+The default acceptance threshold is 100% (`--response-threshold 1.0`, i.e. 16/16 responses). The JSON output records per-candidate probe and response counts, discovered aliased prefixes, total probe packets, and the equivalent 16-probe budget units. `MAPD/results/` contains the five-protocol (ICMPv6, TCP/80, TCP/22, TCP/443, UDP/53) full-run outputs on `data/target_bgp_prefixes.txt` with per-protocol summaries in `MAPD/results/summary.json`; `MAPD/scripts/run_mapd_full.sh` reproduces the full run.
 
 
 ## Acknowledgement
