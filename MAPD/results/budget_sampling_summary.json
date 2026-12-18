@@ -1,0 +1,86 @@
+{
+  "method": "MAPD nested /64 candidate sampling derived from 50-sample pool",
+  "hit_criterion": "sampled /64 is contained in a previous MAPD aliased prefix (mapd_<protocol>_aliased.txt)",
+  "input_prefixes": "data/target_bgp_prefixes.txt",
+  "candidate_prefixes": 270262,
+  "skipped_prefixes_longer_than_64": 4,
+  "max_budget": 50,
+  "budgets": [
+    10,
+    30
+  ],
+  "seed": 42,
+  "sampling_order": "per-prefix blake2b(seed|prefix) seeded RNG; budget b = first b of 50 draws",
+  "protocols": {
+    "icmpv6": {
+      "10": {
+        "candidates_drawn": 2700528,
+        "hit_prefixes": 54181,
+        "hit_target_prefixes": 5454,
+        "output_file": "MAPD/results/budget10/mapd_icmpv6_aliased.txt"
+      },
+      "30": {
+        "candidates_drawn": 8101128,
+        "hit_prefixes": 162554,
+        "hit_target_prefixes": 5464,
+        "output_file": "MAPD/results/budget30/mapd_icmpv6_aliased.txt"
+      }
+    },
+    "tcp80": {
+      "10": {
+        "candidates_drawn": 2700528,
+        "hit_prefixes": 22198,
+        "hit_target_prefixes": 2229,
+        "output_file": "MAPD/results/budget10/mapd_tcp80_aliased.txt"
+      },
+      "30": {
+        "candidates_drawn": 8101128,
+        "hit_prefixes": 66601,
+        "hit_target_prefixes": 2234,
+        "output_file": "MAPD/results/budget30/mapd_tcp80_aliased.txt"
+      }
+    },
+    "tcp22": {
+      "10": {
+        "candidates_drawn": 2700528,
+        "hit_prefixes": 13299,
+        "hit_target_prefixes": 1345,
+        "output_file": "MAPD/results/budget10/mapd_tcp22_aliased.txt"
+      },
+      "30": {
+        "candidates_drawn": 8101128,
+        "hit_prefixes": 39886,
+        "hit_target_prefixes": 1348,
+        "output_file": "MAPD/results/budget30/mapd_tcp22_aliased.txt"
+      }
+    },
+    "tcp443": {
+      "10": {
+        "candidates_drawn": 2700528,
+        "hit_prefixes": 22934,
+        "hit_target_prefixes": 2304,
+        "output_file": "MAPD/results/budget10/mapd_tcp443_aliased.txt"
+      },
+      "30": {
+        "candidates_drawn": 8101128,
+        "hit_prefixes": 68815,
+        "hit_target_prefixes": 2308,
+        "output_file": "MAPD/results/budget30/mapd_tcp443_aliased.txt"
+      }
+    },
+    "udp53": {
+      "10": {
+        "candidates_drawn": 2700528,
+        "hit_prefixes": 758,
+        "hit_target_prefixes": 79,
+        "output_file": "MAPD/results/budget10/mapd_udp53_aliased.txt"
+      },
+      "30": {
+        "candidates_drawn": 8101128,
+        "hit_prefixes": 2276,
+        "hit_target_prefixes": 79,
+        "output_file": "MAPD/results/budget30/mapd_udp53_aliased.txt"
+      }
+    }
+  }
+}
