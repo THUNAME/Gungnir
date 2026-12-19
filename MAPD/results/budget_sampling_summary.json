@@ -146,6 +146,42 @@
           }
         }
       }
+    },
+    "tcp22": {
+      "protocol": "tcp",
+      "port": 22,
+      "candidate_prefixes": 270262,
+      "skipped_prefixes_longer_than_64": 4,
+      "response_threshold": 1.0,
+      "required_responses_per_candidate": 16,
+      "max_budget": 50,
+      "probed_rank_limit": 50,
+      "seed": 42,
+      "parents_per_batch": 5000,
+      "batches": 55,
+      "unique_candidates_probed": 13501723,
+      "unique_addresses_probed": 216027568,
+      "elapsed_scan_seconds": 6888.8,
+      "budgets": {
+        "10": {
+          "candidates_drawn": 2700528,
+          "hit_prefixes": 12595,
+          "hit_target_prefixes": 1508,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget10/mapd_tcp22_aliased.txt"
+        },
+        "30": {
+          "candidates_drawn": 8101128,
+          "hit_prefixes": 37744,
+          "hit_target_prefixes": 1618,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget30/mapd_tcp22_aliased.txt"
+        },
+        "50": {
+          "candidates_drawn": 13501728,
+          "hit_prefixes": 62955,
+          "hit_target_prefixes": 1660,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_tcp22_aliased.txt"
+        }
+      }
     }
   }
 }
