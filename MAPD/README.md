@@ -26,6 +26,7 @@ MAPD/
 └── results/
     ├── budget10/mapd_<protocol>_aliased.txt   # aliased /64 prefixes for budget 10
     ├── budget30/mapd_<protocol>_aliased.txt   # aliased /64 prefixes for budget 30
+    ├── budget50/mapd_<protocol>_aliased.txt   # aliased /64 prefixes for budget 50
     └── budget_sampling_summary.json           # parameters, counts, output paths per protocol
 ```
 
@@ -38,7 +39,7 @@ sudo -v
 RATE_PPS=60000 bash MAPD/scripts/run_mapd_budget_full.sh
 ```
 
-Environment variables: `BUDGETS` (default `10,30`), `MAX_BUDGET` (default `50`, the master `/64` candidate pool size), `PARENTS_PER_BATCH` (default `5000`), `RATE_PPS` (default `5000`, ZMap packets/s), `SEED` (default `42`), `GUNGNIR_ZMAP_PATH` (default `/usr/local/sbin/zmap`), `GUNGNIR_INTERFACE` (`eno1`), `GUNGNIR_LOCAL_IPV6`, `OUT`, and `STATE`.
+Environment variables: `BUDGETS` (default `10,30,50`), `MAX_BUDGET` (default `50`, the master `/64` candidate pool size), `PARENTS_PER_BATCH` (default `5000`), `RATE_PPS` (default `5000`, ZMap packets/s), `SEED` (default `42`), `GUNGNIR_ZMAP_PATH` (default `/usr/local/sbin/zmap`), `GUNGNIR_INTERFACE` (`eno1`), `GUNGNIR_LOCAL_IPV6`, `OUT`, and `STATE`.
 
 Probing progress is checkpointed per batch under `MAPD/work/budget64/<protocol>/`; rerunning the same command resumes unfinished batches. Single-combo invocation:
 
@@ -46,7 +47,7 @@ Probing progress is checkpointed per batch under `MAPD/work/budget64/<protocol>/
 python3 MAPD/scripts/run_mapd_budget64.py \
     --prefixes data/target_bgp_prefixes.txt \
     --name icmpv6 --protocol icmp --port 0 \
-    --budgets 10,30 --max-budget 50 --parents-per-batch 5000 \
+    --budgets 10,30,50 --max-budget 50 --parents-per-batch 5000 \
     --rate-pps 60000 --seed 42 \
     --interface eno1 --local-ipv6 '<your-source-ipv6>' \
     --zmap-path /usr/local/sbin/zmap
@@ -56,10 +57,11 @@ For UDP/53, pass `--zmap-path MAPD/scripts/zmap_udp53_compat.sh` because the loc
 
 ## Workload
 
-On the 270,262-prefix `data/target_bgp_prefixes.txt` list, probing the first 30 candidates per prefix covers both budget 10 and budget 30 results:
+On the 270,262-prefix `data/target_bgp_prefixes.txt` list, probing the first 50 candidates per prefix yields nested budget 10, 30, and 50 results in one scan:
 
-- Budget 10: 2,700,528 sampled `/64` candidates (subset of budget 30; 43.2M probes if probed alone).
-- Budget 30: 8,101,128 sampled `/64` candidates × 16 probes = 129.6M probes per protocol/port combo.
-- Five combos share no probes: ~648M probes total. At `RATE_PPS=60000` the sending time is ~36 min per combo (~3 h total) plus generation/cooldown overhead (typically ~5-7 h total); at `RATE_PPS=5000` it is ~7.2 h per combo (~38-40 h total).
+- Budget 10: 2,700,528 sampled `/64` candidates (subset of budget 30/50).
+- Budget 30: 8,101,128 sampled `/64` candidates (subset of budget 50).
+- Budget 50: 13,501,728 sampled `/64` candidates × 16 probes = 216,027,648 probes per protocol/port combo.
+- Five combos share no probes: ~1.08B probes total. At `RATE_PPS=60000` the pure sending time is ~60 min per combo (~5 h total) plus address generation/batch-cooldown overhead (typically ~8-10 h total); at `RATE_PPS=5000` it is ~12 h per combo (~65-70 h total).
 
 Each batch uses one ZMap invocation with 16 addresses per unique sampled `/64` candidate. Results are only written after all batches for a combo finish (and are re-aggregated on rerun).
