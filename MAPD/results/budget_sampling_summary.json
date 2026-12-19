@@ -97,21 +97,53 @@
       "budgets": {
         "10": {
           "candidates_drawn": 2700528,
-          "hit_prefixes": 20929,
-          "hit_target_prefixes": 2314,
+          "hit_prefixes": 377,
+          "hit_target_prefixes": 224,
           "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget10/mapd_tcp80_aliased.txt"
         },
         "30": {
           "candidates_drawn": 8101128,
-          "hit_prefixes": 62806,
-          "hit_target_prefixes": 2545,
+          "hit_prefixes": 1142,
+          "hit_target_prefixes": 446,
           "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget30/mapd_tcp80_aliased.txt"
         },
         "50": {
           "candidates_drawn": 13501728,
-          "hit_prefixes": 104675,
-          "hit_target_prefixes": 2678,
+          "hit_prefixes": 1863,
+          "hit_target_prefixes": 576,
           "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_tcp80_aliased.txt"
+        }
+      },
+      "result_filtering": {
+        "description": "Filtered against FRP-watcher server_routing latest-7-day TCP80 BGP FRPs (20261211-20261217); equal-or-contained result FRP prefixes removed.",
+        "source_outputs": "/home/wct/filtered_results/mapd",
+        "original": {
+          "10": {
+            "hit_prefixes": 20929,
+            "hit_target_prefixes": 2314
+          },
+          "30": {
+            "hit_prefixes": 62806,
+            "hit_target_prefixes": 2545
+          },
+          "50": {
+            "hit_prefixes": 104675,
+            "hit_target_prefixes": 2678
+          }
+        },
+        "current": {
+          "10": {
+            "hit_prefixes": 377,
+            "hit_target_prefixes": 224
+          },
+          "30": {
+            "hit_prefixes": 1142,
+            "hit_target_prefixes": 446
+          },
+          "50": {
+            "hit_prefixes": 1863,
+            "hit_target_prefixes": 576
+          }
         }
       }
     }
