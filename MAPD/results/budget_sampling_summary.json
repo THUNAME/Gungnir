@@ -1,0 +1,51 @@
+{
+  "method": "Budgeted MAPD over BGP prefixes: per prefix sample up to max_budget ordered random /64 candidates (budget b = first b); each candidate is verified by 16 addresses (one per 0-f subprefix) and marked FRP at 16/16",
+  "input_prefixes": "/home/weichentian/TON2026/.gungnir_repo/data/target_bgp_prefixes.txt",
+  "candidate_prefixes": 270262,
+  "max_budget": 50,
+  "budgets": [
+    10,
+    30,
+    50
+  ],
+  "seed": 42,
+  "sampling_order": "per-prefix blake2b(seed|prefix) RNG; nested budgets budget10 subset budget30 subset budget50; probe addresses use per-candidate blake2b(seed|candidate|probe) RNG, identical across protocols",
+  "protocols": {
+    "icmpv6": {
+      "protocol": "icmp",
+      "port": 0,
+      "candidate_prefixes": 270262,
+      "skipped_prefixes_longer_than_64": 4,
+      "response_threshold": 1.0,
+      "required_responses_per_candidate": 16,
+      "max_budget": 50,
+      "probed_rank_limit": 50,
+      "seed": 42,
+      "parents_per_batch": 5000,
+      "batches": 55,
+      "unique_candidates_probed": 13501723,
+      "unique_addresses_probed": 216027568,
+      "elapsed_scan_seconds": 6974.6,
+      "budgets": {
+        "10": {
+          "candidates_drawn": 2700528,
+          "hit_prefixes": 56829,
+          "hit_target_prefixes": 6336,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget10/mapd_icmpv6_aliased.txt"
+        },
+        "30": {
+          "candidates_drawn": 8101128,
+          "hit_prefixes": 170596,
+          "hit_target_prefixes": 6659,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget30/mapd_icmpv6_aliased.txt"
+        },
+        "50": {
+          "candidates_drawn": 13501728,
+          "hit_prefixes": 284412,
+          "hit_target_prefixes": 6824,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_icmpv6_aliased.txt"
+        }
+      }
+    }
+  }
+}
