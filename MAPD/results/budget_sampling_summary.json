@@ -182,6 +182,78 @@
           "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_tcp22_aliased.txt"
         }
       }
+    },
+    "tcp443": {
+      "protocol": "tcp",
+      "port": 443,
+      "candidate_prefixes": 270262,
+      "skipped_prefixes_longer_than_64": 4,
+      "response_threshold": 1.0,
+      "required_responses_per_candidate": 16,
+      "max_budget": 50,
+      "probed_rank_limit": 50,
+      "seed": 42,
+      "parents_per_batch": 5000,
+      "batches": 55,
+      "unique_candidates_probed": 13501723,
+      "unique_addresses_probed": 216027568,
+      "elapsed_scan_seconds": 6928.1,
+      "budgets": {
+        "10": {
+          "candidates_drawn": 2700528,
+          "hit_prefixes": 21746,
+          "hit_target_prefixes": 2495,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget10/mapd_tcp443_aliased.txt"
+        },
+        "30": {
+          "candidates_drawn": 8101128,
+          "hit_prefixes": 65296,
+          "hit_target_prefixes": 2781,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget30/mapd_tcp443_aliased.txt"
+        },
+        "50": {
+          "candidates_drawn": 13501728,
+          "hit_prefixes": 108754,
+          "hit_target_prefixes": 2923,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_tcp443_aliased.txt"
+        }
+      }
+    },
+    "udp53": {
+      "protocol": "udp",
+      "port": 53,
+      "candidate_prefixes": 270262,
+      "skipped_prefixes_longer_than_64": 4,
+      "response_threshold": 1.0,
+      "required_responses_per_candidate": 16,
+      "max_budget": 50,
+      "probed_rank_limit": 50,
+      "seed": 42,
+      "parents_per_batch": 5000,
+      "batches": 55,
+      "unique_candidates_probed": 13501723,
+      "unique_addresses_probed": 216027568,
+      "elapsed_scan_seconds": 6879.2,
+      "budgets": {
+        "10": {
+          "candidates_drawn": 2700528,
+          "hit_prefixes": 598,
+          "hit_target_prefixes": 88,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget10/mapd_udp53_aliased.txt"
+        },
+        "30": {
+          "candidates_drawn": 8101128,
+          "hit_prefixes": 1789,
+          "hit_target_prefixes": 99,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget30/mapd_udp53_aliased.txt"
+        },
+        "50": {
+          "candidates_drawn": 13501728,
+          "hit_prefixes": 2988,
+          "hit_target_prefixes": 101,
+          "output_file": "/home/weichentian/TON2026/.gungnir_repo/MAPD/results/budget50/mapd_udp53_aliased.txt"
+        }
+      }
     }
   }
 }
