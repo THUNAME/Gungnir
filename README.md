@@ -218,35 +218,21 @@ python tools/select_shortest_prefixes.py \
 
 ### 6. MAPD Baseline
 
-`MAPD/mapd.py` implements the canonical Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each candidate prefix, MAPD generates one pseudo-random address in each of the 16 4-bit subprefixes `[0-f]` and labels the prefix as aliased (fully responsive) only when all 16 probes receive responses. Prefixes with fewer than 16 addresses are enumerated completely. The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, so protocol, port, ZMapv6, and non-interactive privilege settings match the rest of the repository. The folder also bundles a `zmapv6_runtime.py` copy, the five-protocol runner and UDP/53 compatibility wrapper under `MAPD/scripts/`, and the full-run results under `MAPD/results/` (see `MAPD/README.md`).
-
-Two candidate-generation modes are provided:
-
-- `--mode prefix` treats every input prefix (for example, a BGP-announced prefix) as a candidate, corresponding to the paper's BGP-based probing mode.
-- `--mode hitlist` maps input IPv6 addresses to all containing `/64`, `/68`, ..., `/124` prefixes in 4-bit steps. Candidates with at least `--min-targets` targets are probed, `/64` is exempt from that minimum, and `--filtered-output` applies longest-prefix matching against discovered aliased prefixes.
+`MAPD/scripts/run_mapd_budget64.py` implements the budgeted Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each BGP routing prefix, a per-prefix budget `B` is the number of random `/64` subprefix candidates sampled under that prefix (drawn from an ordered 50-candidate pool per prefix, so budget 10 ⊂ budget 30 ⊂ budget 50). Each sampled `/64` candidate is independently verified with 16 probes, one in each of its 16 4-bit subprefixes `[0-f]`; the candidate is marked aliased (fully responsive, FRP) only when all 16 probes respond (16/16). The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, and `MAPD/scripts/run_mapd_budget_full.sh` runs ICMPv6, TCP/80, TCP/22, TCP/443, and UDP/53 sequentially with checkpointed batches. The `MAPD/` folder also bundles `mapd.py` (candidate-prefix 16/16 probing helpers), `zmapv6_runtime.py`, the UDP/53 probe-argument compatibility wrapper, and full-run outputs under `MAPD/results/` (see `MAPD/README.md`).
 
 Example for a BGP-announced prefix list:
 
 ```bash
-python MAPD/mapd.py /path/to/prefixes.txt \
-    --mode prefix --protocol icmp \
-    --interface eth0 --local-ipv6 '<your-source-ipv6>' \
-    --output-json /tmp/gungnir/mapd-results.json \
-    --aliased-output /tmp/gungnir/mapd-aliased.txt
+python MAPD/scripts/run_mapd_budget64.py \
+    --prefixes data/target_bgp_prefixes.txt \
+    --name icmpv6 --protocol icmp --port 0 \
+    --budgets 10,30 --max-budget 50 --parents-per-batch 5000 \
+    --rate-pps 60000 --seed 42 \
+    --interface eno1 --local-ipv6 '<your-source-ipv6>' \
+    --zmap-path /usr/local/sbin/zmap
 ```
 
-Example for a hitlist address list with multi-level candidates:
-
-```bash
-python MAPD/mapd.py /path/to/addresses.txt \
-    --mode hitlist --hitlist-lengths 64,68,72,76,80,84,88,92,96,100,104,108,112,116,120,124 \
-    --min-targets 100 --protocol tcp --port 80 \
-    --interface eth0 --local-ipv6 '<your-source-ipv6>' \
-    --output-json /tmp/gungnir/mapd-hitlist.json \
-    --filtered-output /tmp/gungnir/hitlist-non-aliased.txt
-```
-
-The default acceptance threshold is 100% (`--response-threshold 1.0`, i.e. 16/16 responses). The JSON output records per-candidate probe and response counts, discovered aliased prefixes, total probe packets, and the equivalent 16-probe budget units. `MAPD/results/` contains the five-protocol (ICMPv6, TCP/80, TCP/22, TCP/443, UDP/53) full-run outputs on `data/target_bgp_prefixes.txt` with per-protocol summaries in `MAPD/results/summary.json`; `MAPD/scripts/run_mapd_full.sh` reproduces the full run.
+For UDP/53, pass `--zmap-path MAPD/scripts/zmap_udp53_compat.sh` because the local `/usr/local/sbin/zmap` `ipv6_dns` module expects `--probe-args A,<domain>` while `zmapv6_runtime.py` passes `name:<domain>`. See `MAPD/README.md` for the full five-protocol runner, workload, and result layout.
 
 
 ## Acknowledgement

@@ -1,84 +1,65 @@
 # MAPD Baseline
 
-Implementation and full-run results of the canonical Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al., *"Clusters in the Expanse: Understanding and Unbiasing IPv6 Hitlists"*, ACM IMC 2018, Section 5.1.
+Implementation of the budgeted Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al., *"Clusters in the Expanse: Understanding and Unbiasing IPv6 Hitlists"*, ACM IMC 2018, Section 5.1, for per-BGP-prefix probing budgets.
 
-For each candidate prefix, MAPD draws one pseudo-random address from each of the 16 4-bit subprefixes `[0-f]` and labels the prefix as aliased (fully responsive) only when all 16 probes receive responses. Prefixes with fewer than 16 addresses are enumerated completely.
+## Logic
+
+Given a list of BGP routing prefixes and a per-prefix budget `B`:
+
+1. Under each BGP routing prefix, sample `B` random `/64` subprefix candidates. The candidates are drawn from an ordered, deterministic pool of `MAX_BUDGET` (default 50) unique `/64` children per prefix; budget `b` keeps the first `b` candidates, so budget 10 ⊂ budget 30 ⊂ budget 50. Prefixes longer than `/64` have no `/64` child and are skipped; a `/64` prefix has itself as its single candidate.
+2. For each sampled `/64` candidate, independently probe 16 addresses, one in each of its 16 4-bit subprefixes `[0-f]` (one random address per subprefix).
+3. Mark the sampled `/64` candidate as aliased (fully responsive, FRP) only when all 16 probes respond (`response_threshold=1.0`, 16/16).
+4. The result for budget `b` is the deduplicated set of aliased `/64` prefixes among the first `b` sampled candidates of each BGP prefix. Probing the first `max(budgets)` candidates once yields the hit sets for all requested nested budgets without duplicate probing.
+
+All sampled candidates use the same per-prefix deterministic RNG (`blake2b(seed|prefix)`, `--seed 42`), and probe addresses use `blake2b(seed|candidate|probe)`, so the sampling order and probe addresses are identical across protocols.
 
 ## Contents
 
 ```
 MAPD/
-├── mapd.py                      # MAPD implementation (prefix and hitlist modes)
-├── zmapv6_runtime.py            # ZMapv6 wrapper copy required by mapd.py
+├── mapd.py                       # Candidate-prefix 16/16 probing helpers (ZMapProbeBackend, nibble sampling)
+├── zmapv6_runtime.py             # ZMapv6 wrapper copy required by mapd.py
 ├── scripts/
-│   ├── run_mapd_full.sh         # Sequential full-run driver for the five protocol/port combos
-│   ├── sample_budget_prefixes.py# Nested 50→30/10 /64 candidate sampling from previous hits
-│   └── zmap_udp53_compat.sh     # Adapts `--probe-args name:<domain>` to `A,<domain>` for the local zmap
+│   ├── run_mapd_budget64.py      # Budgeted MAPD baseline implementation (resumable batched probing)
+│   ├── run_mapd_budget_full.sh   # Five-protocol sequential driver
+│   └── zmap_udp53_compat.sh      # Adapts `--probe-args name:<domain>` to `A,<domain>` for the local zmap
 └── results/
-    ├── mapd_{icmpv6,tcp80,tcp22,tcp443,udp53}_aliased.txt
-    ├── mapd_{icmpv6,tcp80,tcp22,tcp443,udp53}.json.xz
-    ├── budget{10,30}/mapd_<protocol>_aliased.txt
-    ├── budget_sampling_summary.json
-    └── summary.json
+    ├── budget10/mapd_<protocol>_aliased.txt   # aliased /64 prefixes for budget 10
+    ├── budget30/mapd_<protocol>_aliased.txt   # aliased /64 prefixes for budget 30
+    └── budget_sampling_summary.json           # parameters, counts, output paths per protocol
 ```
 
 ## Usage
 
-`--mode prefix` treats each input prefix as a candidate; `--mode hitlist` maps input IPv6 addresses to all containing `/64`, `/68`, ..., `/124` prefixes in 4-bit steps and applies `--min-targets` (with `/64` exempt).
-
-```bash
-python3 MAPD/mapd.py data/target_bgp_prefixes.txt \
-    --mode prefix --protocol icmp \
-    --interface eno1 --local-ipv6 '<your-source-ipv6>' \
-    --zmap-path /usr/local/sbin/zmap \
-    --batch-size 50000 --rate-pps 5000 --seed 42 \
-    --output-json mapd_icmpv6.json \
-    --aliased-output mapd_icmpv6_aliased.txt
-```
-
-`--zmap-path` defaults to `../.local-tools/zmapv6/build/src/zmap`; pass the actual ZMapv6 binary path (or set `GUNGNIR_ZMAP_PATH`) when ZMapv6 is installed elsewhere. Probing uses ZMapv6 modules `icmp6_echoscan`, `ipv6_tcp_synscan`, and `ipv6_dns` (UDP/53) and invokes ZMap through `sudo -n` by default; configure non-interactive or cached sudo credentials in advance.
-
-For UDP/53, `zmapv6_runtime.py` passes `--probe-args name:<domain>` to `ipv6_dns`, while some ZMap builds (including `/usr/local/sbin/zmap`) expect `--probe-args A,<domain>`. `scripts/zmap_udp53_compat.sh` performs this argument translation; pass it via `--zmap-path` for UDP/53 runs without modifying the repository code.
-
-Full five-protocol run:
+Run all five protocol/port combinations sequentially from a terminal with cached sudo credentials:
 
 ```bash
 sudo -v
-bash MAPD/scripts/run_mapd_full.sh
+RATE_PPS=60000 bash MAPD/scripts/run_mapd_budget_full.sh
 ```
 
-The script reads `data/target_bgp_prefixes.txt` and writes uncompressed `mapd_<name>.json` and `mapd_<name>_aliased.txt` under `MAPD/results/` (override paths via `INPUT`, `OUT`, `GUNGNIR_ZMAP_PATH`, `GUNGNIR_INTERFACE`, `GUNGNIR_LOCAL_IPV6`, `BATCH_SIZE`, `RATE_PPS`, and `SEED`).
+Environment variables: `BUDGETS` (default `10,30`), `MAX_BUDGET` (default `50`, the master `/64` candidate pool size), `PARENTS_PER_BATCH` (default `5000`), `RATE_PPS` (default `5000`, ZMap packets/s), `SEED` (default `42`), `GUNGNIR_ZMAP_PATH` (default `/usr/local/sbin/zmap`), `GUNGNIR_INTERFACE` (`eno1`), `GUNGNIR_LOCAL_IPV6`, `OUT`, and `STATE`.
 
-## Full-run results (2026-12-17)
+Probing progress is checkpointed per batch under `MAPD/work/budget64/<protocol>/`; rerunning the same command resumes unfinished batches. Single-combo invocation:
 
-Configuration: `--mode prefix --response-threshold 1.0 --batch-size 50000 --rate-pps 5000 --seed 42` on `data/target_bgp_prefixes.txt` (270,262 BGP prefixes, 4,324,133 probes per protocol, i.e. 270,258.3125 sixteen-probe budget units). All five runs used the same seed, so each candidate prefix was probed with the same 16 addresses across protocols. Total wall time was 81.5 minutes for the five sequential runs (~16.3 minutes each, including ZMap's 8 s cooldown per batch).
+```bash
+python3 MAPD/scripts/run_mapd_budget64.py \
+    --prefixes data/target_bgp_prefixes.txt \
+    --name icmpv6 --protocol icmp --port 0 \
+    --budgets 10,30 --max-budget 50 --parents-per-batch 5000 \
+    --rate-pps 60000 --seed 42 \
+    --interface eno1 --local-ipv6 '<your-source-ipv6>' \
+    --zmap-path /usr/local/sbin/zmap
+```
 
-| Protocol | Port | Probes | Aliased prefixes (16/16) | Elapsed |
-|---|---:|---:|---:|---:|
-| ICMPv6 | — | 4,324,133 | 5,350 | 16m19s |
-| TCP/80 | 80 | 4,324,133 | 2,213 | 16m18s |
-| TCP/22 | 22 | 4,324,133 | 1,308 | 16m18s |
-| TCP/443 | 443 | 4,324,133 | 2,287 | 16m17s |
-| UDP/53 | 53 | 4,324,133 | 75 | 16m17s |
+For UDP/53, pass `--zmap-path MAPD/scripts/zmap_udp53_compat.sh` because the local `/usr/local/sbin/zmap` `ipv6_dns` module expects `--probe-args A,<domain>` while `zmapv6_runtime.py` passes `name:<domain>`.
 
-Overlaps: union of the five aliased sets = 6,093; intersection of all five = 4; pairwise ICMPv6∩TCP443 = 1,833, ICMPv6∩TCP80 = 1,865, TCP80∩TCP443 = 2,135, ICMPv6∩TCP22 = 921 (full matrix in `results/summary.json`).
+## Workload
 
-Result files:
+On the 270,262-prefix `data/target_bgp_prefixes.txt` list, probing the first 30 candidates per prefix covers both budget 10 and budget 30 results:
 
-- `results/mapd_<name>_aliased.txt`: discovered aliased prefixes, one per line.
-- `results/mapd_<name>.json.xz`: full per-candidate output (270,262 records with `prefix`, `level`, `probes`, `responsive`, `required_responses`, `is_aliased`), xz-compressed; decompress with `xz -dc results/mapd_icmpv6.json.xz > mapd_icmpv6.json` (~53 MB uncompressed each).
-- `results/summary.json`: run metadata, per-protocol counts, aliased-prefix breakdown by prefix length, cross-protocol overlaps, and SHA-256 checksums.
+- Budget 10: 2,700,528 sampled `/64` candidates (subset of budget 30; 43.2M probes if probed alone).
+- Budget 30: 8,101,128 sampled `/64` candidates × 16 probes = 129.6M probes per protocol/port combo.
+- Five combos share no probes: ~648M probes total. At `RATE_PPS=60000` the sending time is ~36 min per combo (~3 h total) plus generation/cooldown overhead (typically ~5-7 h total); at `RATE_PPS=5000` it is ~7.2 h per combo (~38-40 h total).
 
-## Budget-nested /64 candidate sampling (budgets 10 and 30)
-
-`MAPD/scripts/sample_budget_prefixes.py` samples /64 candidate prefixes under each of the 270,262 BGP prefixes with a shared 50-sample master pool: every prefix draws an ordered pseudo-random list of 50 unique /64 children (per-prefix `blake2b(seed|prefix)` RNG, `--seed 42`; the order is identical across protocols). Budget `b` uses the first `b` draws per prefix, so budget 10 ⊂ budget 30 ⊂ budget 50; prefixes longer than `/64` (4 prefixes) have no `/64` child and are skipped. Reusing the previous MAPD aliased prefixes as the hit set (`mapd_<protocol>_aliased.txt`), a sampled `/64` counts as a hit when it is contained in any aliased prefix of that protocol. No additional probing was performed for these budget slices.
-
-| Protocol | Budget 10 hit `/64` | Budget 10 hit target prefixes | Budget 30 hit `/64` | Budget 30 hit target prefixes |
-|---|---:|---:|---:|---:|
-| ICMPv6 | 54,181 | 5,454 | 162,554 | 5,464 |
-| TCP/80 | 22,198 | 2,229 | 66,601 | 2,234 |
-| TCP/22 | 13,299 | 1,345 | 39,886 | 1,348 |
-| TCP/443 | 22,934 | 2,304 | 68,815 | 2,308 |
-| UDP/53 | 758 | 79 | 2,276 | 79 |
-
-Total candidates drawn per protocol: 2,700,528 at budget 10 and 8,101,128 at budget 30. Hit target prefixes slightly exceed the previous aliased counts because the BGP list contains overlapping (nested) prefixes, so some more-specific target prefixes also sample inside an aliased region. Outputs are in `results/budget10/` and `results/budget30/` (`mapd_<protocol>_aliased.txt`, one `/64` prefix per line); per-protocol counts and parameters are in `results/budget_sampling_summary.json`. Reproduce with `python3 MAPD/scripts/sample_budget_prefixes.py` from the repository root.
+Each batch uses one ZMap invocation with 16 addresses per unique sampled `/64` candidate. Results are only written after all batches for a combo finish (and are re-aggregated on rerun).
