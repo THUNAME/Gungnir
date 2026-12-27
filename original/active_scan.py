@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 MODULES = {"icmp": "icmp6_echoscan", "tcp": "ipv6_tcp_synscan", "udp": "ipv6_dns"}
 
 
-def parse_args():
+def parse_cli_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", required=True, help="One IPv6 CIDR per line")
     parser.add_argument("--output-frp", required=True, help="Accepted CIDR output")
@@ -96,7 +96,7 @@ def read_prefixes(path):
     return prefixes
 
 
-def file_sha256(path):
+def sha256_file(path):
     digest = hashlib.sha256()
     with open(path, "rb") as source:
         for chunk in iter(lambda: source.read(1024 * 1024), b""):
@@ -104,7 +104,7 @@ def file_sha256(path):
     return digest.hexdigest()
 
 
-def temporary_text_path(destination):
+def temporary_output_path(destination):
     directory = os.path.dirname(os.path.abspath(destination))
     os.makedirs(directory, exist_ok=True)
     fd, path = tempfile.mkstemp(dir=directory, prefix=".active-scan-", text=True)
@@ -113,8 +113,8 @@ def temporary_text_path(destination):
 
 def publish_results(output_frp, out_json, frp_set, manifest):
     """Build both files completely; the CIDR output is the final success marker."""
-    frp_fd, frp_tmp = temporary_text_path(output_frp)
-    json_fd, json_tmp = temporary_text_path(out_json)
+    frp_fd, frp_tmp = temporary_output_path(output_frp)
+    json_fd, json_tmp = temporary_output_path(out_json)
     try:
         with os.fdopen(frp_fd, "w", encoding="utf-8") as output:
             for prefix in sorted(frp_set, key=lambda item: (
@@ -142,7 +142,7 @@ def publish_results(output_frp, out_json, frp_set, manifest):
 
 
 def main():
-    args = parse_args()
+    args = parse_cli_args()
     prefixes = read_prefixes(args.input)
     config = {
         "protocol": args.protocol,
@@ -192,7 +192,7 @@ def main():
         "workers_requested": args.workers,
         "samples_per_prefix": 16,
         "input": os.path.abspath(args.input),
-        "input_sha256": file_sha256(args.input),
+        "input_sha256": sha256_file(args.input),
         "output_frp": os.path.abspath(args.output_frp),
         "duration_seconds": time.monotonic() - started,
         **pipeline.summary(),

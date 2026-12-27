@@ -13,9 +13,9 @@ from pathlib import Path
 from typing import Any, Protocol
 
 try:
-    from zmapv6_runtime import DEFAULT_ZMAP, make_zmapv6_scanner
+    from zmap_runtime import DEFAULT_ZMAP, make_zmap_scanner
 except ImportError:
-    from .zmapv6_runtime import DEFAULT_ZMAP, make_zmapv6_scanner
+    from .zmap_runtime import DEFAULT_ZMAP, make_zmap_scanner
 
 
 DEFAULT_RESPONSE_THRESHOLD = 0.75
@@ -248,7 +248,7 @@ class ZMapConsumer:
             or os.environ.get("GUNGNIR_ZMAP_PATH")
             or DEFAULT_ZMAP
         )
-        self._start_scanning = make_zmapv6_scanner(
+        self._start_scanning = make_zmap_scanner(
             interface=_required_setting(
                 self.config, "interface", "GUNGNIR_INTERFACE"
             ),
@@ -651,7 +651,7 @@ class AdaptiveFrpPipeline:
         return self._frp_set
 
 
-def checkFrp(
+def check_frp(
     config: dict[str, Any],
     prefix_set: set[str] | list[str] | tuple[str, ...],
     response_threshold: float = DEFAULT_RESPONSE_THRESHOLD,

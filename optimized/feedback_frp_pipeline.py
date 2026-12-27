@@ -238,7 +238,7 @@ class GungnirModelGenerator:
         from Config import config as base_config
         from Tokendict import Tokendict
         from load_data import tokenize_test_data
-        from model_v2 import load_model
+        from model import load_model
 
         self.torch = torch
         self.tokenize = tokenize_test_data

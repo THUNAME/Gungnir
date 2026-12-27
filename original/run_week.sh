@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Portable weekly-pipeline orchestration for the original (ICNP 2025) Gungnir.
-# Stages: make_Prediction -> Strategy -> trap_det/trap.py -> select_shortest_prefixes.
+# Stages: prepare_targets -> generate -> trap_det/trap.py -> select_shortest_prefixes.
 # All paths default to this directory and can be overridden via environment variables.
 set -uo pipefail
 
@@ -85,17 +85,16 @@ log "BEGIN run_id=$RUN_ID date=$TASK_DATE threshold=$RESPONSE_THRESHOLD protocol
 
 if [ "$SKIP_GENERATION" != 1 ]; then
     for proto in "${PROTOS[@]}"; do
-        run_required "make_Prediction $proto" "$TIMEOUT_MODEL" \
-            "$PYTHON" "$ROOT/make_Prediction.py" --target_type "$proto" \
-            --seedfile "$ROOT/data/FRPseed/$proto.txt" \
-            --routingprefix_file "$ROOT/data/routingprefix.txt" \
-            --Prediction_path "$ROOT/Prediction/Target_$proto.csv"
-        : > "$ROOT/Prediction/PredictionFRP_$proto.txt"
-        run_required "Strategy $proto" "$TIMEOUT_MODEL" \
-            "$PYTHON" "$ROOT/Strategy.py" --target_type "$proto" \
-            --seedfile "$ROOT/data/FRPseed/$proto.txt" \
-            --Prediction_path "$ROOT/Prediction/Target_$proto.csv" \
-            --genarate_FRP_path "$ROOT/Prediction/PredictionFRP_$proto.txt"
+        run_required "prepare_targets $proto" "$TIMEOUT_MODEL" \
+            "$PYTHON" "$ROOT/prepare_targets.py" --target-type "$proto" \
+            --routing-prefix-file "$ROOT/data/routingprefix.txt" \
+            --target-csv "$ROOT/Prediction/Target_$proto.csv"
+        : > "$ROOT/Prediction/generated_$proto.txt"
+        run_required "generate $proto" "$TIMEOUT_MODEL" \
+            "$PYTHON" "$ROOT/generate.py" --target-type "$proto" \
+            --seed-file "$ROOT/data/FRPseed/$proto.txt" \
+            --target-csv "$ROOT/Prediction/Target_$proto.csv" \
+            --output-file "$ROOT/Prediction/generated_$proto.txt"
     done
 fi
 
@@ -103,7 +102,7 @@ fi
 
 # Freeze all inputs before scanning.
 for proto in "${PROTOS[@]}"; do
-    SOURCES[$proto]="$ROOT/Prediction/PredictionFRP_$proto.txt"
+    SOURCES[$proto]="$ROOT/Prediction/generated_$proto.txt"
     [ -s "${SOURCES[$proto]}" ] || fail "missing or empty $proto input: ${SOURCES[$proto]}"
     log "INPUT $proto ${SOURCES[$proto]} sha256=$(sha256sum "${SOURCES[$proto]}" | awk '{print $1}')"
 done

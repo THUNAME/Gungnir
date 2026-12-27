@@ -2,7 +2,7 @@
 """把 MRT/RIB 归档（v6-only）转换成 pyasn 的 IP-ASN32-DAT 文本数据库。
 
 用法:
-    python3 gungnir_dat_build.py <rib.bz2> <out.dat>
+    python3 build_pyasn_database.py <rib.bz2> <out.dat>
 
 只保留 IPv6 前缀（':' 在 prefix 中），避免写入 IPv4 表导致 dat 膨胀。
 """

@@ -84,7 +84,7 @@ class Base16ModelGenerator:
         root = Path(root).resolve()
         sys.path.insert(0, str(root))
         import torch
-        from model_v2 import TransformerModel
+        from model import TransformerModel
 
         self.torch = torch
         self.root = root

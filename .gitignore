@@ -5,5 +5,5 @@ logs/
 .local-tools/
 original/results/
 original/published/
-original/Prediction/PredictionFRP_*.txt
+original/Prediction/generated_*.txt
 original/data/Population_Gungnir_generated.csv

@@ -1,4 +1,4 @@
-# Gungnir：原始版与优化版 IPv6 FRP 发现流水线
+# [ICNP2025] FRPv6-Gungnir 🔍
 
 [English](README.md) | **简体中文**
 
@@ -17,14 +17,14 @@
 ├── .gitignore / .gitattributes
 ├── docs/figures/                     # 论文关键图（英文标注 PNG）
 ├── original/                         # ICNP 2025 原始 Gungnir（优化前）
-│   ├── Config.py                     # 相对路径默认配置（在 original/ 下运行）
-│   ├── Tokendict.py                  # 260 项词级词表
-│   ├── Dataset.py / Environment.py / Tools.py / load_data.py
-│   ├── model_v2.py                   # 正弦位置编码 Transformer
-│   ├── inference_v3.py / Strategy.py # 自回归 FRP 生成
-│   ├── make_Prediction.py / train.py
-│   ├── make_Population/              # Population CSV 生成
-│   ├── adaptive_probe.py / ipv6_bulk_zmap_scan_nibble.py / zmapv6_runtime.py
+│   ├── config.py                     # 相对路径默认配置（在 original/ 下运行）
+│   ├── vocabulary.py                 # TokenVocabulary：260 项词级词表
+│   ├── dataset.py / environment.py / utils.py / tokenization.py
+│   ├── model.py                      # 正弦位置编码 Transformer
+│   ├── inference.py / generate.py    # 自回归 FRP 生成
+│   ├── prepare_targets.py / train.py
+│   ├── make_population/              # Population CSV 生成
+│   ├── adaptive_probe.py / active_scan.py / zmap_runtime.py
 │   ├── trap_det/trap.py              # 16/16 FRP 确认 + 粒度矫正
 │   ├── tools/                        # 最短前缀过滤、MRT -> pyasn dat 构建
 │   ├── run_week.sh                   # 可移植的生成 + 探测编排脚本
@@ -51,7 +51,7 @@
     ├── run_top_p_series.sh           # Top-p 系列运行入口
     ├── requirements.txt
     ├── Gungnir/
-    │   ├── model_v2.py               # RoPE Transformer
+    │   ├── model.py                  # RoPE Transformer
     │   ├── adaptive_probe.py / zmapv6_runtime.py
     │   └── data/latestv6.dat         # 合成 pyasn 占位数据库
     ├── model/
@@ -252,17 +252,17 @@ bash optimized/run_base16_online_pipeline.sh
 ### 内置输入
 
 - `model/Gungnir.pth`：原始模型权重（260 词表、正弦位置编码 Transformer）。
-- `data/Population_Gungnir_sample.csv`：紧凑合成占位 CSV（51 行），`Tokendict.load_csv_data` 可据此重建 checkpoint 所需的完整 260 项词表/ID 映射。
-- `Prediction/Target_ICMPv6.csv`：256 行合成占位 ICMPv6 上下文 CSV，可直接供 `Strategy.py` 使用。
+- `data/Population_Gungnir_sample.csv`：紧凑合成占位 CSV（51 行），`TokenVocabulary.load_from_csv` 可据此重建 checkpoint 所需的完整 260 项词表/ID 映射。
+- `Prediction/Target_ICMPv6.csv`：256 行合成占位 ICMPv6 上下文 CSV，可直接供 `generate.py` 使用。
 - `data/latestv6.dat` 与 `data/as_org_category.csv`：覆盖文档前缀与文档 ASN 的合成 pyasn/AS 查询占位数据。
 - `data/FRPseed/ICMPv6.txt`：5,000 条位于 `2001:db8::/32` 下的合成占位种子前缀。
-- `data/routingprefix.txt`：100 行合成占位 `"<ipv6/cidr>\t<asn>"`，供 `make_Prediction.py` 使用。
+- `data/routingprefix.txt`：100 行合成占位 `"<ipv6/cidr>\t<asn>"`，供 `prepare_targets.py` 使用。
 
-完整的真实 `Population_Gungnir.csv`（2.8 GB）、完整 FRP 种子列表（377 MB）、完整 BGP 数据库以及真实网络目标/路由输入未打包。内置占位文件仅用于格式检查与冒烟测试；生产运行前请替换为您已获授权的数据（或跳过目标 CSV 重建，直接向 `Strategy.py` 传入真实目标 CSV）。
+完整的真实 `Population_Gungnir.csv`（2.8 GB）、完整 FRP 种子列表（377 MB）、完整 BGP 数据库以及真实网络目标/路由输入未打包。内置占位文件仅用于格式检查与冒烟测试；生产运行前请替换为您已获授权的数据（或跳过目标 CSV 重建，直接向 `generate.py` 传入真实目标 CSV）。
 
 ### 快速开始
 
-请在 `original/` 目录下执行命令，以便 `Config.py` 中的相对路径正确解析：
+请在 `original/` 目录下执行命令，以便 `config.py` 中的相对路径正确解析：
 
 ```bash
 cd original
@@ -271,30 +271,29 @@ cd original
 可选：从路由前缀生成目标 CSV（100 行示例输出 100 行）：
 
 ```bash
-"$PYTHON" make_Prediction.py --target_type ICMPv6 \
-  --seedfile data/FRPseed/ICMPv6.txt \
-  --routingprefix_file data/routingprefix.txt \
-  --Prediction_path /tmp/Target_demo.csv
+"$PYTHON" prepare_targets.py --target-type ICMPv6 \
+  --routing-prefix-file data/routingprefix.txt \
+  --target-csv /tmp/Target_demo.csv
 ```
 
 对 2 行小样本执行生成冒烟（每行 50 个采样）：
 
 ```bash
 head -n 2 Prediction/Target_ICMPv6.csv > /tmp/Target_smoke.csv
-: > /tmp/PredictionFRP_smoke.txt
-"$PYTHON" Strategy.py --target_type ICMPv6 \
-  --seedfile data/FRPseed/ICMPv6.txt \
-  --Prediction_path /tmp/Target_smoke.csv \
-  --genarate_FRP_path /tmp/PredictionFRP_smoke.txt
+: > /tmp/generated_smoke.txt
+"$PYTHON" generate.py --target-type ICMPv6 \
+  --seed-file data/FRPseed/ICMPv6.txt \
+  --target-csv /tmp/Target_smoke.csv \
+  --output-file /tmp/generated_smoke.txt
 ```
 
-全量真实运行时请用已获授权的目标 CSV 替换合成输入，将 `--Prediction_path` 指向该文件，先清空输出文件（`Strategy.py` 以追加模式写入），并预留足够运行时间（归档全量单协议实验使用了 271,287 个上下文 x 50 样本）。
+全量真实运行时请用已获授权的目标 CSV 替换合成输入，将 `--target-csv` 指向该文件，先清空输出文件（`generate.py` 以追加模式写入），并预留足够运行时间（归档全量单协议实验使用了 271,287 个上下文 x 50 样本）。
 
 对候选前缀执行探测与粒度矫正：
 
 ```bash
 "$PYTHON" trap_det/trap.py \
-  --predict_path /tmp/PredictionFRP_smoke.txt \
+  --predict_path /tmp/generated_smoke.txt \
   --bgp-dat data/latestv6.dat \
   --local_ipv6 "$LOCAL_IPV6" \
   --generated_folder /tmp/gungnir/generated \
@@ -326,7 +325,7 @@ bash run_week.sh
 
 - **`LOCAL_IPV6` 不匹配：** 脚本会检查 `ip -6 addr show dev "$INTERFACE"` 中是否存在 `inet6 $LOCAL_IPV6/`；不匹配时会在发包前中止。
 - **`sudo -n` 失败：** 请为 ZMap 配置免密 sudo，或以 root 运行。
-- **找不到 `zmap`：** 安装带 IPv6 模块的 ZMap，或设置 `ZMAP_PATH`（优化版）/ `GUNGNIR_ZMAP_PATH`（原始版，`zmapv6_runtime.py` 同样支持）。需要显式网关 MAC 的主机可设置 `GUNGNIR_GATEWAY_MAC`。
+- **找不到 `zmap`：** 安装带 IPv6 模块的 ZMap，或设置 `ZMAP_PATH`（优化版）/ `GUNGNIR_ZMAP_PATH`（原始版，`zmap_runtime.py` 同样支持）。需要显式网关 MAC 的主机可设置 `GUNGNIR_GATEWAY_MAC`。
 - **粒度矫正消融：** 在 Top-p、预算、模型、输入完全一致时比较 `GRANULARITY_CORRECTION=1`（默认）与 `GRANULARITY_CORRECTION=0`。关闭时，通过 16/16 严格确认的候选直接按预测前缀长度确认，不做向上父前缀探测；summary 记录 `granularity_correction.enabled`、`direct_confirmations`、`correction_jobs` 与 `correction_probe_packets`。
 - **训练数据：** `optimized/` 已内置 `model/vocab.pkl`，推理/在线微调不需要训练 CSV；仅在重建词表或重训时设置 `DATASET=/path/to/Population_Gungnir_base16.csv`。`original/` 仅使用紧凑合成 `data/Population_Gungnir_sample.csv` 重建词表。
 - **模型配置：** `optimized/model/config.json` 仅保留相对训练溯源路径；运行时校验要求 `routing_prefix_encoding = base16_nibble_right_pad_v1`、`positional_encoding = rope` 与 `rope_base`。

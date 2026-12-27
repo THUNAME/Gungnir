@@ -1,4 +1,4 @@
-# Gungnir: Original and Optimized IPv6 FRP Discovery Pipelines
+# [ICNP2025] FRPv6-Gungnir 🔍
 
 **English** | [简体中文](README.zh.md)
 
@@ -17,14 +17,14 @@ Both directories are self-contained: each includes its own model weights, vocabu
 ├── .gitignore / .gitattributes
 ├── docs/figures/                     # selected figures from the paper (English labels)
 ├── original/                         # ICNP 2025 original Gungnir (pre-optimization)
-│   ├── Config.py                     # relative-path defaults (run from original/)
-│   ├── Tokendict.py                  # 260-entry word-level vocabulary
-│   ├── Dataset.py / Environment.py / Tools.py / load_data.py
-│   ├── model_v2.py                   # sinusoidal positional encoding Transformer
-│   ├── inference_v3.py / Strategy.py # autoregressive FRP generation
-│   ├── make_Prediction.py / train.py
-│   ├── make_Population/              # Population CSV builder
-│   ├── adaptive_probe.py / ipv6_bulk_zmap_scan_nibble.py / zmapv6_runtime.py
+│   ├── config.py                     # relative-path defaults (run from original/)
+│   ├── vocabulary.py                 # TokenVocabulary: 260-entry word-level vocabulary
+│   ├── dataset.py / environment.py / utils.py / tokenization.py
+│   ├── model.py                      # sinusoidal positional encoding Transformer
+│   ├── inference.py / generate.py    # autoregressive FRP generation
+│   ├── prepare_targets.py / train.py
+│   ├── make_population/              # Population CSV builder
+│   ├── adaptive_probe.py / active_scan.py / zmap_runtime.py
 │   ├── trap_det/trap.py              # 16/16 FRP confirmation + granularity correction
 │   ├── tools/                        # shortest-prefix filter, MRT -> pyasn dat builder
 │   ├── run_week.sh                   # portable generation + probing orchestration
@@ -51,7 +51,7 @@ Both directories are self-contained: each includes its own model weights, vocabu
     ├── run_top_p_series.sh           # Top-p series runner
     ├── requirements.txt
     ├── Gungnir/
-    │   ├── model_v2.py               # RoPE Transformer (shared with original weights layout)
+    │   ├── model.py                  # RoPE Transformer (shared with original weights layout)
     │   ├── adaptive_probe.py / zmapv6_runtime.py
     │   └── data/latestv6.dat         # synthetic pyasn placeholder database
     ├── model/
@@ -252,17 +252,17 @@ These archived full-network runs used 270,262 real contexts, `B=50`, `A=150`, `T
 ### Included inputs
 
 - `model/Gungnir.pth`: original model weights (260-token vocabulary, sinusoidal Transformer).
-- `data/Population_Gungnir_sample.csv`: compact synthetic placeholder CSV (51 rows) that `Tokendict.load_csv_data` turns into the exact 260-token vocabulary/ID mapping required by the checkpoint.
-- `Prediction/Target_ICMPv6.csv`: 256-row synthetic placeholder ICMPv6 context CSV accepted by `Strategy.py`.
+- `data/Population_Gungnir_sample.csv`: compact synthetic placeholder CSV (51 rows) that `TokenVocabulary.load_from_csv` turns into the exact 260-token vocabulary/ID mapping required by the checkpoint.
+- `Prediction/Target_ICMPv6.csv`: 256-row synthetic placeholder ICMPv6 context CSV accepted by `generate.py`.
 - `data/latestv6.dat` and `data/as_org_category.csv`: synthetic pyasn/AS lookup placeholders covering the documentation prefixes and ASNs.
 - `data/FRPseed/ICMPv6.txt`: 5,000 synthetic placeholder seed prefixes under `2001:db8::/32`.
-- `data/routingprefix.txt`: 100 synthetic placeholder `"<ipv6/cidr>\t<asn>"` lines for `make_Prediction.py`.
+- `data/routingprefix.txt`: 100 synthetic placeholder `"<ipv6/cidr>\t<asn>"` lines for `prepare_targets.py`.
 
-The full real `Population_Gungnir.csv` (2.8 GB), full FRP seed list (377 MB), full BGP database, and full network target/routing inputs are not bundled. The bundled placeholders are sufficient for format checks and smoke tests only; replace them with your own authorized data for production runs (or skip regeneration of the target CSV and pass your real target CSV to `Strategy.py`).
+The full real `Population_Gungnir.csv` (2.8 GB), full FRP seed list (377 MB), full BGP database, and full network target/routing inputs are not bundled. The bundled placeholders are sufficient for format checks and smoke tests only; replace them with your own authorized data for production runs (or skip regeneration of the target CSV and pass your real target CSV to `generate.py`).
 
 ### Quick start
 
-Run the commands from `original/` so relative paths in `Config.py` resolve:
+Run the commands from `original/` so relative paths in `config.py` resolve:
 
 ```bash
 cd original
@@ -271,30 +271,29 @@ cd original
 Optional: build a target CSV from routing prefixes (the 100-line sample yields 100 rows):
 
 ```bash
-"$PYTHON" make_Prediction.py --target_type ICMPv6 \
-  --seedfile data/FRPseed/ICMPv6.txt \
-  --routingprefix_file data/routingprefix.txt \
-  --Prediction_path /tmp/Target_demo.csv
+"$PYTHON" prepare_targets.py --target-type ICMPv6 \
+  --routing-prefix-file data/routingprefix.txt \
+  --target-csv /tmp/Target_demo.csv
 ```
 
 Generate candidate FRPs from a small smoke target (2 rows, 50 samples each):
 
 ```bash
 head -n 2 Prediction/Target_ICMPv6.csv > /tmp/Target_smoke.csv
-: > /tmp/PredictionFRP_smoke.txt
-"$PYTHON" Strategy.py --target_type ICMPv6 \
-  --seedfile data/FRPseed/ICMPv6.txt \
-  --Prediction_path /tmp/Target_smoke.csv \
-  --genarate_FRP_path /tmp/PredictionFRP_smoke.txt
+: > /tmp/generated_smoke.txt
+"$PYTHON" generate.py --target-type ICMPv6 \
+  --seed-file data/FRPseed/ICMPv6.txt \
+  --target-csv /tmp/Target_smoke.csv \
+  --output-file /tmp/generated_smoke.txt
 ```
 
-For a full real run, replace the synthetic input with your authorized target CSV, point `--Prediction_path` to it, clear the output file first (`Strategy.py` appends), and increase runtime expectations (the archived full protocol run used 271,287 contexts x 50 samples).
+For a full real run, replace the synthetic input with your authorized target CSV, point `--target-csv` to it, clear the output file first (`generate.py` appends), and increase runtime expectations (the archived full protocol run used 271,287 contexts x 50 samples).
 
 Probe candidate prefixes and run granularity correction:
 
 ```bash
 "$PYTHON" trap_det/trap.py \
-  --predict_path /tmp/PredictionFRP_smoke.txt \
+  --predict_path /tmp/generated_smoke.txt \
   --bgp-dat data/latestv6.dat \
   --local_ipv6 "$LOCAL_IPV6" \
   --generated_folder /tmp/gungnir/generated \
@@ -326,7 +325,7 @@ bash run_week.sh
 
 - **`LOCAL_IPV6` mismatch:** the scripts check `ip -6 addr show dev "$INTERFACE"` for `inet6 $LOCAL_IPV6/`; a mismatch aborts before sending probes.
 - **`sudo -n` failure:** configure passwordless sudo for ZMap, or run as root.
-- **Missing `zmap`:** install a ZMap build with IPv6 modules, or set `ZMAP_PATH` (optimized) / `GUNGNIR_ZMAP_PATH` (original, also accepted by `zmapv6_runtime.py`). `GUNGNIR_GATEWAY_MAC` is optional for hosts that need an explicit gateway MAC.
+- **Missing `zmap`:** install a ZMap build with IPv6 modules, or set `ZMAP_PATH` (optimized) / `GUNGNIR_ZMAP_PATH` (original, also accepted by `zmap_runtime.py`). `GUNGNIR_GATEWAY_MAC` is optional for hosts that need an explicit gateway MAC.
 - **Granularity-correction ablation:** compare `GRANULARITY_CORRECTION=1` (default) with `GRANULARITY_CORRECTION=0` under identical Top-p, budget, model, and input. In the no-correction arm, a candidate passing the 16/16 check is confirmed at its predicted prefix length without upward parent probing; summary records `granularity_correction.enabled`, `direct_confirmations`, `correction_jobs`, and `correction_probe_packets`.
 - **Training data:** `optimized/` does not need the training CSV because `model/vocab.pkl` is bundled; set `DATASET=/path/to/Population_Gungnir_base16.csv` only if rebuilding the vocabulary or retraining. `original/` uses the compact synthetic `data/Population_Gungnir_sample.csv` only to rebuild its vocabulary.
 - **Model config:** `optimized/model/config.json` keeps only relative provenance paths; runtime validation requires `routing_prefix_encoding = base16_nibble_right_pad_v1`, `positional_encoding = rope`, and `rope_base`.

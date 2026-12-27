@@ -13,7 +13,7 @@ from concurrent.futures import ThreadPoolExecutor, wait, FIRST_COMPLETED
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-def startScaning(config):
+def run_zmap_scan(config):
     protocol = config.get('protocol', 'icmp')
     port = config.get('port', 0)
     metadata_path = config['zmap_result_path'] + ".metadata.json"
@@ -74,11 +74,7 @@ def startScaning(config):
             pass
 
 
-def add_ipv6_colon(ipv6):
-    return ":".join(ipv6[i:i+4] for i in range(0, len(ipv6), 4))
-
-
-def prefix_to_sixteen(prefix):
+def sample_prefix_addresses(prefix):
     address, length = prefix.rsplit("/", 1)
     length = int(length)
     network_int = int(ipaddress.IPv6Address(address)) & _PREFIX_MASKS[length]
@@ -128,7 +124,7 @@ def read_active_addresses(path):
 
 def scan_single_prefix(config, prefix):
     """每个前缀使用独立 ZMap 进程，确保其 --rate 只作用于当前前缀。"""
-    ipv6s = prefix_to_sixteen(prefix)
+    ipv6s = sample_prefix_addresses(prefix)
     gen_tmp = tempfile.NamedTemporaryFile(
         delete=False, dir=config['generated_folder_path'], suffix=".txt"
     )
@@ -148,7 +144,7 @@ def scan_single_prefix(config, prefix):
             for ip in ipv6s:
                 f.write(ip + "\n")
 
-        startScaning(local_config)
+        run_zmap_scan(local_config)
         active = read_active_addresses(zmap_tmp.name)
         return is_full_response(
             ipv6s, active, config.get('response_threshold', 1.0)
@@ -166,7 +162,7 @@ def check_frp_per_prefix(config, prefix_set):
     prefixes = iter(prefix_set)
     total = len(prefix_set)
     workers = config['prefix_workers']
-    FRP_set = set()
+    frp_set = set()
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
         pending = {}
@@ -182,7 +178,7 @@ def check_frp_per_prefix(config, prefix_set):
             for future in done:
                 prefix = pending.pop(future)
                 if future.result():
-                    FRP_set.add(prefix)
+                    frp_set.add(prefix)
                 try:
                     next_prefix = next(prefixes)
                 except StopIteration:
@@ -192,8 +188,8 @@ def check_frp_per_prefix(config, prefix_set):
                 ] = next_prefix
 
     print("to be checked FRP number:", total)
-    print("found FRP number:", len(FRP_set))
-    return FRP_set
+    print("found FRP number:", len(frp_set))
+    return frp_set
 
 
 def _route_keys(config, prefix, address):
@@ -266,7 +262,7 @@ def scan_target_batch(config, records):
         with open(gen_tmp.name, 'w') as f:
             for _, address, _, _ in records:
                 f.write(address + "\n")
-        startScaning(local_config)
+        run_zmap_scan(local_config)
         return read_active_addresses(zmap_tmp.name)
     finally:
         for path in (gen_tmp.name, zmap_tmp.name):
@@ -327,7 +323,7 @@ def check_frp_batch(config, prefix_set):
     states = {}
     threshold = config.get('response_threshold', 1.0)
     for prefix in sorted(prefix_set):
-        samples = prefix_to_sixteen(prefix)
+        samples = sample_prefix_addresses(prefix)
         states[prefix] = {
             'samples': samples,
             'sent': 0,
@@ -388,7 +384,7 @@ def check_frp_batch(config, prefix_set):
     return frp_set
 
 
-def checkFrp(config, prefix_set):
+def check_frp(config, prefix_set):
     if not prefix_set:
         raise ValueError("没有可扫描的前缀")
     if config.get('per_prefix_rate') is not None:
@@ -396,64 +392,10 @@ def checkFrp(config, prefix_set):
     # 默认使用批量分层调度；batch_rate=0 仅关闭全局速率上限，不再关闭批量模式。
     return check_frp_batch(config, prefix_set)
 
-    # 每次生成两条新的临时文件路径 —— 始终覆盖旧的，不删除 config 的 key
-    gen_tmp = tempfile.NamedTemporaryFile(delete=False, dir=config['generated_folder_path'], suffix=".txt")
-    zmap_tmp = tempfile.NamedTemporaryFile(delete=False, dir=config['zmap_folder_path'], suffix=".txt")
 
-    gen_tmp.close()
-    zmap_tmp.close()
-
-    # 永远写回 key，确保一定存在
-    config['generated_address_path'] = gen_tmp.name
-    config['zmap_result_path'] = zmap_tmp.name
-
-    Frp_dict = {}
-    for prefix in prefix_set:
-        try:
-            Frp_dict[prefix] = prefix_to_sixteen(prefix)
-        except Exception as exc:
-            raise ValueError(f"无法为前缀 {prefix} 生成扫描地址：{exc}") from exc
-
-    # 写入目标地址文件
-    with open(config['generated_address_path'], 'w') as f:
-        for ipv6s in Frp_dict.values():
-            for ip in ipv6s:
-                f.write(ip + "\n")
-
-    startScaning(config)
-
-    # 读取 zmap 输出
-    active = read_active_addresses(config['zmap_result_path'])
-
-    # 计算 FRP
-    threshold = config.get('response_threshold', 1.0)
-    FRP_set = {
-        prefix for prefix, ipv6s in Frp_dict.items()
-        if is_full_response(ipv6s, active, threshold)
-    }
-
-    print("to be checked FRP number:", len(prefix_set))
-    print("found FRP number:", len(FRP_set))
-
-    # -----------------------------
-    # 🔥 删除临时文件（只删除文件，不删除 config key）
-    # -----------------------------
-    try:
-        os.remove(config['generated_address_path'])
-    except FileNotFoundError:
-        pass
-
-    try:
-        os.remove(config['zmap_result_path'])
-    except FileNotFoundError:
-        pass
-
-    return FRP_set
-
-
-def save_to_file(FRP_set, config):
+def save_prefixes(frp_set, config):
     with open(config['outputfrp'], 'a') as f:
-        for line in FRP_set:
+        for line in frp_set:
             f.write(line + "\n")
 
 
@@ -462,7 +404,7 @@ _PREFIX_MASKS = tuple(
 )
 
 
-def make_jump_prefix(prefix, trap_len):
+def make_parent_prefix(prefix, trap_len):
     """用整数掩码直接生成规范父网，避免逐分支构造 IPv6Network。"""
     if not isinstance(trap_len, int):
         raise TypeError(f"前缀 {prefix} 的跳转步长不是整数：{trap_len!r}")
@@ -478,7 +420,7 @@ def make_jump_prefix(prefix, trap_len):
     return f"{ipaddress.IPv6Address(network_int)}/{new_len}"
 
 
-def jump_outoftrap(prefix_dict, total_budget, config):
+def jump_out_of_trap(prefix_dict, total_budget, config):
     print("to be checked ", len(prefix_dict))
 
     # 同一规范父网只扫描一次，同时保留全部来源分支用于独立回退。
@@ -489,7 +431,7 @@ def jump_outoftrap(prefix_dict, total_budget, config):
         # 成功上移后步长可能大于当前前缀长度；越过 /0 的分支正常结束。
         if trap_len < 1 or trap_len > prefix_len:
             continue
-        jump = make_jump_prefix(prefix, trap_len)
+        jump = make_parent_prefix(prefix, trap_len)
         jump_groups.setdefault(jump, []).append(prefix)
         source_count += 1
 
@@ -500,9 +442,9 @@ def jump_outoftrap(prefix_dict, total_budget, config):
         "canonical parent groups:", len(jump_groups),
         "merged branches:", source_count - len(jump_groups)
     )
-    FRP_set = checkFrp(config, jump_groups.keys())
+    frp_set = check_frp(config, jump_groups.keys())
     total_budget += len(jump_groups)
-    save_to_file(FRP_set, config)
+    save_prefixes(frp_set, config)
 
     next_prefix_dict = {}
 
@@ -515,7 +457,7 @@ def jump_outoftrap(prefix_dict, total_budget, config):
         )
 
     for jump, sources in jump_groups.items():
-        if jump in FRP_set:
+        if jump in frp_set:
             # 多分支收敛时采用最保守步长，避免跳过尚未验证的中间前缀。
             retain_state(jump, min(prefix_dict[source] for source in sources))
         else:
@@ -692,9 +634,9 @@ def main():
 
     total_budget = 0
     while prefix_dict:
-        total_budget, prefix_dict = jump_outoftrap(prefix_dict, total_budget, config)
+        total_budget, prefix_dict = jump_out_of_trap(prefix_dict, total_budget, config)
 
-    print("total buget:", total_budget)
+    print("total budget:", total_budget)
 
 
 if __name__ == "__main__":

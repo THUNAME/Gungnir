@@ -66,7 +66,7 @@ def _apply_ffn(layer, x):
 def _apply_prefill_rope(model, q, k, cos, sin):
     if cos is None:
         return q, k
-    from model_v2 import apply_rotary_pos_emb
+    from model import apply_rotary_pos_emb
     return apply_rotary_pos_emb(q, k, cos, sin)
 
 

@@ -15,7 +15,7 @@ DEFAULT_LIBRARY_DIR = ROOT.parent / ".local-tools/zmapv6-deps/usr/lib/x86_64-lin
 DEFAULT_COOLDOWN_SECONDS = 2.0
 
 
-def make_zmapv6_scanner(
+def make_zmap_scanner(
     interface: str,
     zmap_path: str,
     gateway_mac: str | None = None,
@@ -129,7 +129,7 @@ def make_zmapv6_scanner(
     return start_scanning
 
 
-def install_zmapv6(
+def install_zmap_scanner(
     scanner_module,
     interface: str,
     zmap_path: str,
@@ -138,7 +138,7 @@ def install_zmapv6(
     cooldown_time: float | None = None,
 ) -> None:
     """Backward-compatible installer; concurrent code uses the factory directly."""
-    scanner_module.startScaning = make_zmapv6_scanner(
+    scanner_module.run_zmap_scan = make_zmap_scanner(
         interface=interface,
         zmap_path=zmap_path,
         gateway_mac=gateway_mac,
