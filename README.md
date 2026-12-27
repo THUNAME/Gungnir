@@ -15,6 +15,8 @@ Both directories are self-contained: each includes its own model weights, vocabu
 .
 ├── README.md / README.zh.md
 ├── .gitignore / .gitattributes
+├── environment.yml                   # conda environment (Python 3.8 + torch/numpy/pandas/pyasn)
+├── .env.example                      # runtime environment template (placeholders only)
 ├── docs/figures/                     # selected figures from the paper (English labels)
 ├── original/                         # ICNP 2025 original Gungnir (pre-optimization)
 │   ├── config.py                     # relative-path defaults (run from original/)
@@ -36,8 +38,8 @@ Both directories are self-contained: each includes its own model weights, vocabu
 │   │   ├── as_org_category.csv             # synthetic AS lookup placeholder (documentation ASNs)
 │   │   ├── latestv6.dat                    # synthetic pyasn BGP DB placeholder (16 doc prefixes)
 │   │   ├── routingprefix.txt               # 100 synthetic placeholder "<cidr>\t<asn>" lines
-│   │   └── FRPseed/ICMPv6.txt              # 5,000 synthetic placeholder seed prefixes
-│   └── Prediction/Target_ICMPv6.csv        # 256-row synthetic target context CSV
+│   │   └── FRPseed/{ICMPv6,TCP22,TCP80,TCP443,UDP53}.txt  # 5,000 synthetic seeds per protocol
+│   └── Prediction/Target_{ICMPv6,TCP22,TCP80,TCP443,UDP53}.csv  # 256-row synthetic targets
 └── optimized/                        # optimized base16 + RoPE online pipeline
     ├── base16_encoding.py / base16_runtime.py
     ├── base16_online_pipeline.py     # online feedback + fine-tuning entry point
@@ -57,7 +59,7 @@ Both directories are self-contained: each includes its own model weights, vocabu
     ├── model/
     │   ├── Gungnir.pth               # optimized base16 + RoPE model
     │   ├── config.json / vocab.pkl / training_history.jsonl
-    ├── data/Target_ICMPv6_latest.csv # 256-row synthetic target context CSV
+    ├── data/Target_{ICMPv6,TCP22,TCP80,TCP443,UDP53}_latest.csv  # 256-row synthetic targets
     └── results/ICMPv6-top-p-20261224/metrics.json
 ```
 
@@ -77,7 +79,7 @@ Both directories are self-contained: each includes its own model weights, vocabu
 
 ## Data notice
 
-All IPv6 prefixes, BGP contexts, seed prefixes, routing prefixes, pyasn database entries, and AS lookup entries shipped in this repository are **synthetic placeholders** built from RFC 3849 documentation space (`2001:db8::/32`), RFC 5398 documentation ASNs (`64496-64511`), and placeholder labels. No real host IPv6 addresses, credentials, or measurement data are included. The bundled files are for smoke tests and format demonstration only; replace them with your own authorized data before running real scans or reproducing paper results. Model weights and the 260-token vocabulary labels are kept unchanged for checkpoint compatibility (vocabulary labels are public AS-registry metadata).
+All IPv6 prefixes, BGP contexts, seed prefixes, routing prefixes, pyasn database entries, and AS lookup entries shipped in this repository are **synthetic placeholders** built from RFC 3849 documentation space (`2001:db8::/32`), RFC 5398 documentation ASNs (`64496-64511`), and placeholder labels. Sample data is included for all five supported protocol labels (`ICMPv6`, `TCP22`, `TCP80`, `TCP443`, `UDP53`). No real host IPv6 addresses, credentials, or measurement data are included; `.env.example` uses placeholders only and `.env` is gitignored. The bundled files are for smoke tests and format demonstration only; replace them with your own authorized data before running real scans or reproducing paper results. Model weights and the 260-token vocabulary labels are kept unchanged for checkpoint compatibility (vocabulary labels are public AS-registry metadata).
 
 ## Key paper figures
 
@@ -129,24 +131,35 @@ Selected figures from the Gungnir manuscript, shown in English by default. The f
 - ZMapv6 build with `icmp6_echoscan`, `ipv6_tcp_synscan`, and `ipv6_dns`
 - root or password-free `sudo -n` for ZMap raw-socket access
 
+Conda environment (recommended):
+
+```bash
+conda env create -f environment.yml
+conda activate gungnir
+```
+
+Or use a virtual environment:
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r optimized/requirements.txt   # torch>=2.0, pyasn>=1.6
 pip install -r original/requirements.txt    # adds numpy, pandas
 ```
 
-Check machine-specific settings before scanning:
+For GPU runs install a CUDA-enabled PyTorch build matching your driver; ZMapv6 is a separate system binary.
+
+Check and configure machine-specific settings before scanning (never commit `.env`):
 
 ```bash
-export PYTHON=/path/to/python
-export LOCAL_IPV6="<your-ipv6-address>"     # IPv6 address bound to INTERFACE
-export INTERFACE=eth0
-export ZMAP_PATH=/usr/local/bin/zmap        # also accepted: GUNGNIR_ZMAP_PATH
-export DEVICE=cuda:0                        # cuda:0, cuda:1, auto, or cpu
+cp .env.example .env                         # edit placeholders for your host
+set -a; . ./.env; set +a
+
 ip -6 addr show dev "$INTERFACE" | grep 'inet6'
 sudo -n true && echo "sudo ok"
 zmap --version
 ```
+
+`.env.example` documents the shared variables: `PYTHON`, `LOCAL_IPV6`, `INTERFACE`, `ZMAP_PATH` (also accepted as `GUNGNIR_ZMAP_PATH`), `DEVICE`, protocol selection, and timeout/rate settings. All values are placeholders; provide your own authorized values locally.
 
 ## Optimized pipeline (`optimized/`)
 
@@ -158,8 +171,8 @@ The offline gate checks generation quality without sending probe packets:
 "$PYTHON" optimized/base16_gate.py \
   --model optimized/model/Gungnir.pth \
   --input optimized/data/Target_ICMPv6_latest.csv \
-  --output logs/gate_ICMPv6_top080.json \
-  --limit 32 --samples 16 --top-p 0.80 --device "$DEVICE"
+  --output logs/gate_ICMPv6_top095.json \
+  --limit 32 --samples 16 --top-p 0.95 --device "$DEVICE"
 ```
 
 Run the four Top-p groups sequentially (granularity correction enabled by default):
@@ -215,7 +228,7 @@ bash optimized/run_base16_online_pipeline.sh
 | Scanning | Rate | `10 Mbps` / `48 B` per packet -> batch rate `26041 pps`; `bgp-rate=10`, `as-rate=0` |
 | Scanning | Limits | `scan-batch-candidates=100000`, `queue-capacity=200000`, `scan-max-wait=20 s`, `max-idle-passes=16` |
 
-Override `SCAN_BANDWIDTH_MBPS` or `BATCH_RATE` if the host bandwidth or packet size differs. Only a 256-row synthetic placeholder ICMPv6 context CSV is bundled. For real experiments replace `optimized/data/Target_ICMPv6_latest.csv` (or pass `INPUT`) with your authorized context CSV; for other protocols place `Target_<PROTOCOL>_latest.csv` under `optimized/data/` and set `PROTOCOL=ICMPv6`, `TCP80`, `TCP443`, `TCP22`, or `UDP53`.
+Override `SCAN_BANDWIDTH_MBPS` or `BATCH_RATE` if the host bandwidth or packet size differs. Synthetic 256-row placeholder target CSVs are bundled for `ICMPv6`, `TCP22`, `TCP80`, `TCP443`, and `UDP53` (`optimized/data/Target_<PROTOCOL>_latest.csv`). For real experiments replace the selected file (or pass `INPUT`) with your authorized context CSV and set `PROTOCOL=ICMPv6`, `TCP80`, `TCP443`, `TCP22`, or `UDP53`.
 
 ### Output metrics and cost accounting
 
@@ -319,7 +332,7 @@ ZMAP_PATH="$ZMAP_PATH" \
 bash run_week.sh
 ```
 
-`run_week.sh` stores run artifacts under `original/results/<run_id>/` and publishes final prefixes under `original/published/<proto>/` by default. Other protocols require their own `data/FRPseed/<proto>.txt`, routing prefixes, and lookup inputs.
+`run_week.sh` stores run artifacts under `original/results/<run_id>/` and publishes final prefixes under `original/published/<proto>/` by default. Synthetic placeholder seed and target CSVs are bundled for `ICMPv6`, `TCP22`, `TCP80`, `TCP443`, and `UDP53`; set `PROTOCOLS` accordingly. Production runs require replacing the placeholders with your authorized seeds, routing prefixes, BGP database, and lookup inputs.
 
 ## Notes and troubleshooting
 

@@ -4,6 +4,8 @@ online-results/
 logs/
 .local-tools/
 original/results/
+.env
+*.env.local
 original/published/
 original/Prediction/generated_*.txt
 original/data/Population_Gungnir_generated.csv

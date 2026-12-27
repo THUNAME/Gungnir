@@ -15,6 +15,8 @@
 .
 ├── README.md / README.zh.md
 ├── .gitignore / .gitattributes
+├── environment.yml                   # conda 环境（Python 3.8 + torch/numpy/pandas/pyasn）
+├── .env.example                      # 运行环境变量模板（仅占位值）
 ├── docs/figures/                     # 论文关键图（英文标注 PNG）
 ├── original/                         # ICNP 2025 原始 Gungnir（优化前）
 │   ├── config.py                     # 相对路径默认配置（在 original/ 下运行）
@@ -36,8 +38,8 @@
 │   │   ├── as_org_category.csv             # 合成 AS 查询占位表（文档 ASN）
 │   │   ├── latestv6.dat                    # 合成 pyasn BGP 占位库（16 条文档前缀）
 │   │   ├── routingprefix.txt               # 100 行合成占位 "<cidr>\t<asn>"
-│   │   └── FRPseed/ICMPv6.txt              # 5,000 条合成占位种子前缀
-│   └── Prediction/Target_ICMPv6.csv        # 256 行合成目标上下文 CSV
+│   │   └── FRPseed/{ICMPv6,TCP22,TCP80,TCP443,UDP53}.txt  # 每协议 5,000 条合成种子
+│   └── Prediction/Target_{ICMPv6,TCP22,TCP80,TCP443,UDP53}.csv  # 256 行合成目标
 └── optimized/                        # 优化版 base16 + RoPE 在线流水线
     ├── base16_encoding.py / base16_runtime.py
     ├── base16_online_pipeline.py     # 在线反馈 + 在线微调入口
@@ -57,7 +59,7 @@
     ├── model/
     │   ├── Gungnir.pth               # 优化版 base16 + RoPE 模型
     │   ├── config.json / vocab.pkl / training_history.jsonl
-    ├── data/Target_ICMPv6_latest.csv # 256 行合成目标上下文 CSV
+    ├── data/Target_{ICMPv6,TCP22,TCP80,TCP443,UDP53}_latest.csv  # 256 行合成目标
     └── results/ICMPv6-top-p-20261224/metrics.json
 ```
 
@@ -77,7 +79,7 @@
 
 ## 数据说明
 
-本仓库随附的所有 IPv6 前缀、BGP 上下文、种子前缀、路由前缀、pyasn 数据库条目与 AS 查询表项均为**合成占位数据**，由 RFC 3849 文档地址空间（`2001:db8::/32`）、RFC 5398 文档 ASN（`64496-64511`）和占位标签构造。仓库不包含真实主机 IPv6 地址、凭据或测量数据。内置文件仅用于冒烟测试与格式演示；进行真实扫描或复现论文结果前请替换为您已获授权的数据。模型权重与 260 项词表标签为保持 checkpoint 兼容性而未改动（词表标签属于公开 AS 注册信息）。
+本仓库随附的所有 IPv6 前缀、BGP 上下文、种子前缀、路由前缀、pyasn 数据库条目与 AS 查询表项均为**合成占位数据**，由 RFC 3849 文档地址空间（`2001:db8::/32`）、RFC 5398 文档 ASN（`64496-64511`）和占位标签构造。仓库为五种受支持协议标签（`ICMPv6`、`TCP22`、`TCP80`、`TCP443`、`UDP53`）均提供示例数据。仓库不包含真实主机 IPv6 地址、凭据或测量数据；`.env.example` 仅含占位值，`.env` 已加入 gitignore。内置文件仅用于冒烟测试与格式演示；进行真实扫描或复现论文结果前请替换为您已获授权的数据。模型权重与 260 项词表标签为保持 checkpoint 兼容性而未改动（词表标签属于公开 AS 注册信息）。
 
 ## 论文关键图
 
@@ -129,24 +131,35 @@
 - 支持 `icmp6_echoscan`、`ipv6_tcp_synscan`、`ipv6_dns` 的 ZMapv6
 - root 或免密 `sudo -n`（ZMap 需要 raw socket 权限）
 
+Conda 环境（推荐）：
+
+```bash
+conda env create -f environment.yml
+conda activate gungnir
+```
+
+或使用虚拟环境：
+
 ```bash
 python -m venv .venv && . .venv/bin/activate
 pip install -r optimized/requirements.txt   # torch>=2.0, pyasn>=1.6
 pip install -r original/requirements.txt    # 另含 numpy, pandas
 ```
 
-扫描前先检查本机参数：
+GPU 运行请安装与本机驱动匹配的 CUDA 版 PyTorch；ZMapv6 为独立系统二进制。
+
+扫描前检查并配置本机参数（切勿提交 `.env`）：
 
 ```bash
-export PYTHON=/path/to/python
-export LOCAL_IPV6="<your-ipv6-address>"     # 绑定在 INTERFACE 上的 IPv6 地址
-export INTERFACE=eth0
-export ZMAP_PATH=/usr/local/bin/zmap        # 也兼容 GUNGNIR_ZMAP_PATH
-export DEVICE=cuda:0                        # cuda:0、cuda:1、auto 或 cpu
+cp .env.example .env                         # 按本机情况修改占位值
+set -a; . ./.env; set +a
+
 ip -6 addr show dev "$INTERFACE" | grep 'inet6'
 sudo -n true && echo "sudo ok"
 zmap --version
 ```
+
+`.env.example` 展示了通用环境变量：`PYTHON`、`LOCAL_IPV6`、`INTERFACE`、`ZMAP_PATH`（也兼容 `GUNGNIR_ZMAP_PATH`）、`DEVICE`、协议选择与超时/速率参数；其中均为占位值，请在本地填写您自己的已授权参数。
 
 ## 优化版流水线（`optimized/`）
 
@@ -158,8 +171,8 @@ zmap --version
 "$PYTHON" optimized/base16_gate.py \
   --model optimized/model/Gungnir.pth \
   --input optimized/data/Target_ICMPv6_latest.csv \
-  --output logs/gate_ICMPv6_top080.json \
-  --limit 32 --samples 16 --top-p 0.80 --device "$DEVICE"
+  --output logs/gate_ICMPv6_top095.json \
+  --limit 32 --samples 16 --top-p 0.95 --device "$DEVICE"
 ```
 
 顺序运行四组 Top-p 实验（默认开启粒度矫正）：
@@ -215,7 +228,7 @@ bash optimized/run_base16_online_pipeline.sh
 | 扫描 | 速率 | `10 Mbps` / 每包 `48 B` -> batch rate `26041 pps`；`bgp-rate=10`、`as-rate=0` |
 | 扫描 | 上限 | `scan-batch-candidates=100000`、`queue-capacity=200000`、`scan-max-wait=20 s`、`max-idle-passes=16` |
 
-如果目标机器带宽或包长不同，可覆盖 `SCAN_BANDWIDTH_MBPS` 或 `BATCH_RATE`。仓库仅内置 256 行合成占位 ICMPv6 上下文 CSV。真实实验请用已获授权的上下文 CSV 替换 `optimized/data/Target_ICMPv6_latest.csv`（或通过 `INPUT` 指定）；其他协议请将 `Target_<PROTOCOL>_latest.csv` 放到 `optimized/data/`，并设置 `PROTOCOL=ICMPv6`、`TCP80`、`TCP443`、`TCP22` 或 `UDP53`。
+如果目标机器带宽或包长不同，可覆盖 `SCAN_BANDWIDTH_MBPS` 或 `BATCH_RATE`。仓库为 `ICMPv6`、`TCP22`、`TCP80`、`TCP443`、`UDP53` 均内置了 256 行合成占位目标 CSV（`optimized/data/Target_<PROTOCOL>_latest.csv`）。真实实验请用已获授权的上下文 CSV 替换所选文件（或通过 `INPUT` 指定），并设置 `PROTOCOL=ICMPv6`、`TCP80`、`TCP443`、`TCP22` 或 `UDP53`。
 
 ### 输出指标与成本口径
 
@@ -319,7 +332,7 @@ ZMAP_PATH="$ZMAP_PATH" \
 bash run_week.sh
 ```
 
-`run_week.sh` 默认将运行产物写入 `original/results/<run_id>/`，并将最终前缀发布到 `original/published/<proto>/`。其他协议需要自行提供对应的 `data/FRPseed/<proto>.txt`、路由前缀与查询表。
+`run_week.sh` 默认将运行产物写入 `original/results/<run_id>/`，并将最终前缀发布到 `original/published/<proto>/`。仓库为 `ICMPv6`、`TCP22`、`TCP80`、`TCP443`、`UDP53` 内置了合成占位种子与目标 CSV，可通过 `PROTOCOLS` 选择协议。正式运行前请将占位数据替换为您已获授权的种子、路由前缀、BGP 数据库与查询表。
 
 ## 注意事项与排障
 
