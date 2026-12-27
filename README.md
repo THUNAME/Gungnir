@@ -1,242 +1,337 @@
-# [ICNP2025] FRPv6-Gungnir 🔍
-This repo contains the official implementation of  [**"Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes"**]()
+# Gungnir: Original and Optimized IPv6 FRP Discovery Pipelines
 
+**English** | [简体中文](README.zh.md)
 
+This repository contains two generations of the Gungnir framework for discovering IPv6 Fully Responsive Prefixes (FRPs):
 
+- **`original/`** — the ICNP 2025 reference implementation (pre-optimization baseline): word-level context vocabulary, sinusoidal positional encoding, autoregressive prefix generation, and trap probing with granularity correction.
+- **`optimized/`** — the optimized experimental pipeline: base16 nibble tokenization with RoPE, asynchronous early-stop ZMapv6 probing, online feedback, online fine-tuning, partial refinement, a granularity-correction switch, and the Top-p experiment runner.
 
+Both directories are self-contained: each includes its own model weights, vocabulary/data files, and entry points.
 
+## Repository layout
 
-## Quick Start
-We propose **Gungnir**, *a multi-protocol unified FRP probing framework based on autoregressive semantic modeling*. **Gungnir** captures the intricate relationships between FRP patterns and their influencing factors through a deep semantic learning architecture. It leverages *prefix inference* and a *granularity correction mechanism* to accurately predict and validate FRPs while avoiding errors introduced by incorrect prefix length estimation.
-
-## Requirement
-Linux 5.15.0-130-generic #140~20.04.1-Ubuntu
-
-python 3.12.8
-
-NVIDIA GeForce RTX 4090
-
-
-
-## File Structure
-```
-Gungnir/
-├── data/
-│   ├── as_org_categeory.py         # Data Lookup Table
-│   ├── latestv6.dat                # Current IPv6 BGP snapshot (270,262 prefixes with origin ASN)
-│   └── target_bgp_prefixes.txt     # Current target BGP prefixes (270,262 CIDRs, one per line)
-├── make_Population/                # Preparation Data generation module
-│   └── make_Population.py          # Preparation Data generation script
-│   └── Config.py 
-├── Prediction/                     # Prediction output directory
-│   └── Prediction.csv              # Target Routing Prefix Prediction file
-│   └── PredictionFRP.txt           # Prediction output file
-├── train.py                        # Model training script
-├── Strategy.py                     # Strategy execution script
-├── MAPD/                           # MAPD baseline implementation, scripts, and five-protocol results
-└── requirements.txt                # pip requirements
-```
-
-
-### Preparation
-- The repository includes the current IPv6 BGP snapshot in `data/latestv6.dat` (converted on 2026-12-12, 270,262 IPv6 prefixes with origin ASNs from RouteViews) and the matching plain prefix list in `data/target_bgp_prefixes.txt` (270,262 unique CIDRs).
-- To refresh the BGP snapshot, import an IP-ASN32-DAT file into `data/latestv6.dat` (https://archive.routeviews.org/route-views6/bgpdata/) and update `data/target_bgp_prefixes.txt` from the IPv6 entries.
-- Import the seeded data into the ```data/FRPseed``` folder classified by active type.
-
-
-### 1. Generate Population Data
-Run the following command to generate Population_Gungnir.csv:
-```bash
-python /make_Population/make_Population.py
-```
-
-
-### 2. Train the Model
-Run the following command to train the model:
-```bash
-python train.py
-```
-
-
-
-### 3. Execute Strategy
-Run the following command to execute the prediction strategy (ensure Prediction/Prediction.csv exists):
-```bash
-python Strategy.py
+```text
+.
+├── README.md / README.zh.md
+├── .gitignore / .gitattributes
+├── docs/figures/                     # selected figures from the paper (English labels)
+├── original/                         # ICNP 2025 original Gungnir (pre-optimization)
+│   ├── Config.py                     # relative-path defaults (run from original/)
+│   ├── Tokendict.py                  # 260-entry word-level vocabulary
+│   ├── Dataset.py / Environment.py / Tools.py / load_data.py
+│   ├── model_v2.py                   # sinusoidal positional encoding Transformer
+│   ├── inference_v3.py / Strategy.py # autoregressive FRP generation
+│   ├── make_Prediction.py / train.py
+│   ├── make_Population/              # Population CSV builder
+│   ├── adaptive_probe.py / ipv6_bulk_zmap_scan_nibble.py / zmapv6_runtime.py
+│   ├── trap_det/trap.py              # 16/16 FRP confirmation + granularity correction
+│   ├── tools/                        # shortest-prefix filter, MRT -> pyasn dat builder
+│   ├── run_week.sh                   # portable generation + probing orchestration
+│   ├── requirements.txt
+│   ├── vocab_Gungnir.csv
+│   ├── model/Gungnir.pth             # original trained model (260-token vocab)
+│   ├── data/
+│   │   ├── Population_Gungnir_sample.csv   # compact synthetic CSV preserving the 260-token vocab
+│   │   ├── as_org_category.csv             # synthetic AS lookup placeholder (documentation ASNs)
+│   │   ├── latestv6.dat                    # synthetic pyasn BGP DB placeholder (16 doc prefixes)
+│   │   ├── routingprefix.txt               # 100 synthetic placeholder "<cidr>\t<asn>" lines
+│   │   └── FRPseed/ICMPv6.txt              # 5,000 synthetic placeholder seed prefixes
+│   └── Prediction/Target_ICMPv6.csv        # 256-row synthetic target context CSV
+└── optimized/                        # optimized base16 + RoPE online pipeline
+    ├── base16_encoding.py / base16_runtime.py
+    ├── base16_online_pipeline.py     # online feedback + fine-tuning entry point
+    ├── base16_gate.py                # offline generation smoke gate (no probes)
+    ├── async_feedback_frp_pipeline.py
+    ├── online_finetune_async_pipeline.py
+    ├── feedback_frp_pipeline.py
+    ├── early_stop_prober.py
+    ├── candidate_trace.py / kv_incremental.py
+    ├── run_base16_online_pipeline.sh # single-run wrapper
+    ├── run_top_p_series.sh           # Top-p series runner
+    ├── requirements.txt
+    ├── Gungnir/
+    │   ├── model_v2.py               # RoPE Transformer (shared with original weights layout)
+    │   ├── adaptive_probe.py / zmapv6_runtime.py
+    │   └── data/latestv6.dat         # synthetic pyasn placeholder database
+    ├── model/
+    │   ├── Gungnir.pth               # optimized base16 + RoPE model
+    │   ├── config.json / vocab.pkl / training_history.jsonl
+    ├── data/Target_ICMPv6_latest.csv # 256-row synthetic target context CSV
+    └── results/ICMPv6-top-p-20261224/metrics.json
 ```
 
+## Version comparison
 
-### 4. Online Scanning (Adaptive Threshold Probing)
+| Item | `original/` (ICNP 2025) | `optimized/` |
+|---|---|---|
+| Prefix encoding | Word-level binary tokens `0` / `1`, one token per bit | base16 nibble tokens (`4` bits/token) |
+| Context vocabulary | 260 entries (synthetic sample CSV preserves the exact token order) | Self-contained `model/vocab.pkl` with field-level OOV tokens |
+| Position encoding | Sinusoidal positional encoding | RoPE (`rope_base=10000`) |
+| Generation | `top_p=0.6`, `max_length=20`, 50 samples per context | `max_length=9`, Top-p series, KV-cache incremental decoding, no fixed raw budget |
+| Feedback loop | None (single-pass generation + scan) | Asynchronous online feedback + online fine-tuning + partial refine |
+| Probing | `trap_det/trap.py` (16/16 confirmation, granularity correction) | Early-stop batch ZMapv6 prober; granularity correction switchable |
+| Granularity correction | Always enabled | Enabled by default; disable with `GRANULARITY_CORRECTION=0` |
+| Default target | `Prediction/Target_ICMPv6.csv` | `data/Target_ICMPv6_latest.csv` |
+| Model file | `original/model/Gungnir.pth` | `optimized/model/Gungnir.pth` |
 
-`adaptive_probe.py` implements single-round Online Scanning with a bounded, two-worker ZMap pipeline. A threshold of 100% (`response_threshold=1.0`) corresponds to the paper's 16/16 acceptance rule; lower thresholds are configurable alternatives. No child prefix is expanded. This remains available as a standalone confirmation pipeline, but `run_week.sh` no longer invokes it; the long-running path sends candidates directly to `trap_det/trap.py` for threshold checking plus granularity correction.
+## Data notice
 
-The pipeline works as follows:
+All IPv6 prefixes, BGP contexts, seed prefixes, routing prefixes, pyasn database entries, and AS lookup entries shipped in this repository are **synthetic placeholders** built from RFC 3849 documentation space (`2001:db8::/32`), RFC 5398 documentation ASNs (`64496-64511`), and placeholder labels. No real host IPv6 addresses, credentials, or measurement data are included. The bundled files are for smoke tests and format demonstration only; replace them with your own authorized data before running real scans or reproducing paper results. Model weights and the 260-token vocabulary labels are kept unchanged for checkpoint compatibility (vocabulary labels are public AS-registry metadata).
 
-- Normalize and deduplicate input prefixes, then use integer masks to generate each next sample on demand. Samples cover the `0-f` child prefixes when space permits; smaller address spaces are enumerated completely.
-- A central work-conserving scheduler queues targets by BGP prefix and interleave eligible groups. An idle or exhausted BGP group does not block other groups.
-- At most two ZMap workers run concurrently, allowing one worker to send while the other is in cooldown. Target generation, result parsing, and threshold updates overlap with scanning.
-- All workers share one 20-second accounting window. The global packet-rate cap is disabled by default (`scan_rate_bps=0`); only the per-BGP limit of 10 packets/s is applied by default, so the aggregate rate emerges from the number of eligible BGP groups. Per-AS pacing is also disabled (`as_rate_pps=0`). A default window allows up to 200 targets per BGP prefix across all workers. `batch_targets=0` means no per-batch target cap; the two workers split each BGP's window quota so every eligible group can be scheduled concurrently without doubling its limit.
-- Each prefix stores its sent and responsive counts. With early stopping enabled, `hits >= ceil(total × response_threshold)` accepts immediately, while `hits + remaining < required` rejects immediately. At 0.75 this means 12 responses or five missing responses; at 1.0 the first missing address rejects. Set `early_stop=False` to send every sample.
+## Key paper figures
 
-These are shared time-window average limits, not a strict per-packet token bucket. Each batch logs its target count, assigned rate, remaining work, eligible BGP groups, and elapsed time.
+Selected figures from the Gungnir manuscript, shown in English by default. The full paper contains additional measurement and appendix figures.
 
-#### Runtime Configuration
+### Framework and method
 
-Install a ZMapv6 build that provides `icmp6_echoscan`, `ipv6_tcp_synscan`, and `ipv6_dns`. Set network-specific values through the CLI, environment variables, or the `config` dictionary. The scanner uses ZMap `--rate` directly in packets/s and each worker has an independent scanner closure. Production scans use `sudo -n`; configure non-interactive privilege in advance rather than providing a password to the process. Gateway MAC is optional and is included only when explicitly configured.
+![Overview of Gungnir](docs/figures/overview.png)
 
-```bash
-export GUNGNIR_LOCAL_IPV6='<your-source-ipv6>'
-export GUNGNIR_INTERFACE='<your-interface>'
-export GUNGNIR_GATEWAY_MAC='<your-gateway-mac>'  # Optional
-export GUNGNIR_ZMAP_PATH='/path/to/zmap'
-```
+*Overview of Gungnir: semantic learning, prefix inference, online scanning, and the feedback loop that uses verified FRPs and corrected prefix lengths for spatial suppression and parameter adaptation.*
 
-A pyasn database is required for per-BGP pacing. Set `bgp_dat` in `config`, or place the database at `data/latestv6.dat`. Tests and embedded callers can inject an initialized `bgp_db` instead. The pipeline fails rather than bypassing BGP pacing when the database is unavailable.
+![Semantic learning process and model architecture](docs/figures/semantic_learning.png)
 
-Only probe networks that you are authorized to measure.
+*Semantic learning process and model architecture: the autoregressive Transformer learns the joint distribution of FRP pattern tokens conditioned on protocol, routing prefix, AS, organization, and business category.*
 
-#### Python API
+![Prefix inference framework](docs/figures/prefix_inference.png)
 
-```python
-from adaptive_probe import checkFrp
+*Prefix inference framework: overall inference pipeline (top) and the token-by-token Top-p decision procedure (bottom).*
 
-config = {
-    "generated_folder_path": "scanningdata/generated_address/",
-    "zmap_folder_path": "scanningdata/zmap_result/",
-    "scanner": "tcp443",  # Omit this field for ICMPv6 probing.
-    "bgp_dat": "data/latestv6.dat",
-}
+![Granularity correction](docs/figures/granularity_correction.png)
 
-prefixes = {
-    "2001:db8:1::/48",  # Documentation prefixes only; replace with authorized targets.
-    "2001:db8:2::/60",
-}
+*Granularity correction: probing the predicted prefix at progressively corrected lengths until the true FRP granularity is determined.*
 
-frp_set = checkFrp(
-    config,
-    prefixes,
-    response_threshold=0.75,
-    scan_rate_bps=0,     # Historical name; 0 disables the global packets/s cap.
-    bgp_rate_pps=10,
-    batch_targets=0,     # 0 leaves the batch size unlimited.
-    as_rate_pps=0,
-    zmap_workers=2,
-    early_stop=True,
-)
-```
+### Optimized online pipeline
 
-Calling `checkFrp(config, prefixes)` uses the defaults shown above. Set `response_threshold=1.0` for the paper's 16/16 rule and `early_stop=False` when full 16-address budget accounting is required. Temporary target and result files are written below the two configured output directories and removed after each batch. Set `protocol` to `icmp`, `tcp`, or `udp`, with `port` set to 80, 443, or 53 as appropriate. UDP/53 uses `ipv6_dns` and `dns_domain`.
+![Execution timelines without and with pipelining](docs/figures/online_pipeline.png)
 
-#### Production CLI and four-protocol scheduling
+*Execution timelines without and with the optimized online pipeline. Overlapping generation, probing/confirmation, correction, and feedback stages reduces the makespan from T_seq to T_pipe.*
 
-`ipv6_bulk_zmap_scan_nibble.py` is now a production CLI around this pipeline. It atomically writes the exact threshold-accepted CIDR set plus a `run_id`-scoped audit JSON. It does not apply the legacy extractor's separate "at least 10 responses" rule, so small address spaces retain the same `ceil(samples × threshold)` semantics as the Python API.
+### Evaluation highlights
+
+![ICMPv6 coverage versus nominal probing budget](docs/figures/icmpv6_budget_correction.png)
+
+*Probing coverage on ICMPv6 versus nominal probing budget (in 10^6 16-packet units) for Top-p = 0.80/0.85/0.90/0.95 with and without granularity correction.*
+
+![Coverage versus nominal probing budget on four protocols](docs/figures/multiprotocol_overview.png)
+
+*Coverage versus nominal probing budget on ICMPv6, TCP/22, TCP/80, and TCP/443 for Gungnir, Luori, and MAPD at B_prefix = 10, 30, and 50 (after filtering and shortest-covering de-duplication).*
+
+![Training loss curves for positional encodings](docs/figures/positional_encoding_loss.png)
+
+*Training loss curves during semantic learning with no positional encoding, Rotary PE (RoPE), and Sinusoidal PE.*
+
+## Environment requirements
+
+- Linux host with IPv6 connectivity and a configured IPv6 source address on the probing interface
+- Python 3.8+ (verified with Python 3.8 and PyTorch 2.1.2)
+- `torch>=2.0`, `pyasn>=1.6`; `original/` additionally needs `numpy` and `pandas`
+- ZMapv6 build with `icmp6_echoscan`, `ipv6_tcp_synscan`, and `ipv6_dns`
+- root or password-free `sudo -n` for ZMap raw-socket access
 
 ```bash
-python ipv6_bulk_zmap_scan_nibble.py \
-    --input /path/to/candidates.txt --output-frp /path/to/active.txt \
-    --out-json /path/to/active.json --run-id '<unique-run-id>' \
-    --protocol tcp --port 80 --interface eth0 \
-    --local-ipv6 '<your-source-ipv6>' --zmap-bin zmap \
-    --bgp-dat data/latestv6.dat \
-    --generated-folder /tmp/gungnir/generated \
-    --zmap-folder /tmp/gungnir/results \
-    --response-threshold 0.75 --rate 0 --bgp-rate 10 \
-    --as-rate 0 --batch-targets 0 --workers 2
+python -m venv .venv && . .venv/bin/activate
+pip install -r optimized/requirements.txt   # torch>=2.0, pyasn>=1.6
+pip install -r original/requirements.txt    # adds numpy, pandas
 ```
 
-`run_week.sh` schedules ICMPv6, TCP80, TCP443, and UDP53 sequentially so their limits do not stack. Its default long-running path is `make_Prediction → Strategy → shortest input → granularity correction`. The separate active-confirmation pass is intentionally skipped: candidates go directly to `trap_det/trap.py`, which performs the threshold checks while correcting granularity. Every protocol runs in `/home/wct/Gungnir_result/<run_id>/`; only after all four succeed are the shortest covering results atomically published under `server_gungnir`. Any failed stage prevents publication of a partial four-protocol set.
-
-To refresh from the latest existing four snapshots without rerunning the model or consuming the much larger `PredictionFRP` files:
+Check machine-specific settings before scanning:
 
 ```bash
-SKIP_GENERATION=1 USE_LATEST_SNAPSHOTS=1 UPLOAD_RESULTS=1 \
-RESPONSE_THRESHOLD=0.75 /home/wct/Gungnir/run_week.sh
+export PYTHON=/path/to/python
+export LOCAL_IPV6="<your-ipv6-address>"     # IPv6 address bound to INTERFACE
+export INTERFACE=eth0
+export ZMAP_PATH=/usr/local/bin/zmap        # also accepted: GUNGNIR_ZMAP_PATH
+export DEVICE=cuda:0                        # cuda:0, cuda:1, auto, or cpu
+ip -6 addr show dev "$INTERFACE" | grep 'inet6'
+sudo -n true && echo "sudo ok"
+zmap --version
 ```
 
-This mode freezes and hashes all four input snapshot paths before scanning, applies shortest-cover filtering before and after granularity correction, and invokes `/home/wct/upload/run.sh` only after all four final files are published. Set `UPLOAD_RESULTS=0` to keep results local. The optional 75% mode used by the scheduler is not the paper's 100% baseline.
+## Optimized pipeline (`optimized/`)
 
+### Quick start
 
-### 5. Granularity Correction
-
-The ICNP 2025 paper describes a three-stage pipeline: semantic learning, prefix inference, and online scanning. Online Scanning is the Adaptive Threshold Probing stage described above. `trap_det/trap.py` implements the multi-round granularity correction stage and its batch scheduling.
-
-#### Paper baseline (Section IV-D)
-
-The paper divides online scanning into two operations:
-
-1. **FRP confirmation.** Probe 16 randomly selected addresses, one under each of the `0-f` child prefixes when the address space permits. Confirm the candidate as an FRP only when all 16 addresses respond. The evaluation uses the same 16/16 rule, and one probing budget represents 16 addresses within one prefix.
-2. **Granularity correction.** Starting from an initial correction length `lc`, progressively probe shorter prefixes and decay `lc` by half in successive rounds. The purpose is to correct prefix-length errors in existing FRP datasets rather than to infer unverified parents by aggregation alone.
-
-The paper does not prescribe a formula for choosing the initial `lc`. Its baseline acceptance threshold is 100%; other threshold values are configurable implementation options.
-
-#### Repository implementation and engineering extensions
-
-The current implementation follows the paper's confirmation-and-correction objective, with the following concrete state machine and scalability extensions:
-
-- **Initial correction length (`lc`):** the dynamic initial jump is the initial correction length `lc` used by granularity correction. Concretely, set `lc = target_prefix_length - bgp_prefix_length` when positive, based on the longest pyasn BGP match; use 8 when the difference is non-positive or no route matches. The paper leaves the initial value open, and this formula is the repository's concrete instantiation.
-- **Canonical parent grouping:** compute parents with integer 128-bit masks. Branches resolving to the same canonical parent are measured once per round, while their source state is retained independently.
-- **State transition:** move to a responsive parent while retaining the current correction length. After an unsuccessful probe, retain the current prefix and halve the correction length with integer division. Converging branches retain the smallest correction length.
-- **Integer address generation:** generate up to 16 addresses with the same `0-f` child-prefix structure. Prefixes with fewer than 16 available addresses are enumerated completely.
-- **Configurable response threshold and early stopping:** the baseline is 16/16 (`response_threshold=1.0`). The threshold can be configured when a different acceptance ratio is desired, using `ceil(sample_count * response_threshold)` responses. For example, 0.75 requires 12 responses and permits rejection after five missing responses. Early stopping avoids sending probes that can no longer change the selected threshold's decision.
-- **Hierarchical rate control:** limit only the per-BGP rate by default, interleave all eligible BGP groups, and reduce the rate of sparse batches. An optional global cap, per-AS pacing, and sparse-batch pacing are operational controls rather than claims made by the paper.
-
-To reproduce the paper's 16/16 acceptance rule and its full 16-address probing behavior, set `response_threshold=1.0` and disable early stopping:
+The offline gate checks generation quality without sending probe packets:
 
 ```bash
-python trap_det/trap.py \
-    --predict_path /path/to/authorized-prefixes.txt \
-    --bgp-dat data/latestv6.dat \
-    --local_ipv6 '<your-source-ipv6>' \
-    --generated_folder /tmp/gungnir/generated \
-    --zmap_folder /tmp/gungnir/results \
-    --outputfrp /tmp/gungnir/confirmed.txt \
-    --protocol icmp \
-    --response-threshold 1.0 \
-    --no-early-stop \
-    --batch-rate 0 \
-    --bgp-rate 10 \
-    --as-rate 0 \
-    --batch-targets 0
+"$PYTHON" optimized/base16_gate.py \
+  --model optimized/model/Gungnir.pth \
+  --input optimized/data/Target_ICMPv6_latest.csv \
+  --output logs/gate_ICMPv6_top080.json \
+  --limit 32 --samples 16 --top-p 0.80 --device "$DEVICE"
 ```
 
-For the optional 75% mode, use `--response-threshold 0.75` and omit `--no-early-stop`. At threshold 1.0, early stopping after the first missing address is logically equivalent to the 16/16 decision, but it changes the number of probes and should be disabled when comparing against the paper's budget accounting.
-
-The batch scheduler defaults to no global packet-rate cap (`--batch-rate 0`), no per-batch address cap (`--batch-targets 0`), 10 packets/s per BGP prefix, and no per-AS rate limit (`--as-rate 0`). The fixed default accounting window is 20 seconds, allowing up to 200 addresses per BGP prefix per window. All eligible BGP groups are interleaved, so aggregate throughput grows with the number of eligible BGP prefixes. Set `--batch-rate` to a positive value to restore an explicit global cap, `--batch-targets` to bound each batch, and `--as-rate` to a positive value to enable per-AS pacing. Each batch invokes one ZMap process and pays its cooldown once. These are batch-window average limits, not a per-packet kernel token bucket.
-
-`--batch-rate 0` keeps the batch scheduler enabled and only disables its global cap. Independent per-prefix mode remains available through `--per-prefix-rate`; when using that mode, also set `--batch-rate 0`.
-
-ZMap is invoked with `sudo -n`, so non-interactive privilege must be configured in advance. UDP/53 uses the `ipv6_dns` module and `--dns-domain`. Any nonzero ZMap status or missing metadata aborts the scan rather than being treated as an empty result. Only probe networks that you are authorized to measure.
-
-To discard prefixes already covered by a shorter input prefix without merging adjacent siblings, use:
+Run the four Top-p groups sequentially (granularity correction enabled by default):
 
 ```bash
-python tools/select_shortest_prefixes.py \
-    --input /path/to/prefixes.txt \
-    --output /path/to/prefixes-shortest.txt
+export LOCAL_IPV6="<your-ipv6-address>" INTERFACE=eth0 ZMAP_PATH=/usr/local/bin/zmap DEVICE=cuda:0
+bash optimized/run_top_p_series.sh
 ```
 
-
-### 6. MAPD Baseline
-
-`MAPD/scripts/run_mapd_budget64.py` implements the budgeted Multi-Level Aliased Prefix Detection (MAPD) baseline from Gasser et al. (IMC 2018, Section 5.1). For each BGP routing prefix, a per-prefix budget `B` is the number of random `/64` subprefix candidates sampled under that prefix (drawn from an ordered 50-candidate pool per prefix, so budget 10 ⊂ budget 30 ⊂ budget 50). Each sampled `/64` candidate is independently verified with 16 probes, one in each of its 16 4-bit subprefixes `[0-f]`; the candidate is marked aliased (fully responsive, FRP) only when all 16 probes respond (16/16). The probing backend reuses `zmapv6_runtime.make_zmapv6_scanner`, and `MAPD/scripts/run_mapd_budget_full.sh` runs ICMPv6, TCP/80, TCP/22, TCP/443, and UDP/53 sequentially with checkpointed batches. The `MAPD/` folder also bundles `mapd.py` (candidate-prefix 16/16 probing helpers), `zmapv6_runtime.py`, the UDP/53 probe-argument compatibility wrapper, and full-run outputs under `MAPD/results/` (see `MAPD/README.md`).
-
-Example for a BGP-announced prefix list:
+The paired ablation without granularity correction:
 
 ```bash
-python MAPD/scripts/run_mapd_budget64.py \
-    --prefixes data/target_bgp_prefixes.txt \
-    --name icmpv6 --protocol icmp --port 0 \
-    --budgets 10,30 --max-budget 50 --parents-per-batch 5000 \
-    --rate-pps 60000 --seed 42 \
-    --interface eno1 --local-ipv6 '<your-source-ipv6>' \
-    --zmap-path /usr/local/sbin/zmap
+GRANULARITY_CORRECTION=0 bash optimized/run_top_p_series.sh
 ```
 
-For UDP/53, pass `--zmap-path MAPD/scripts/zmap_udp53_compat.sh` because the local `/usr/local/sbin/zmap` `ipv6_dns` module expects `--probe-args A,<domain>` while `zmapv6_runtime.py` passes `name:<domain>`. See `MAPD/README.md` for the full five-protocol runner, workload, and result layout.
+Override defaults with environment variables, for example:
 
+```bash
+TOP_P_VALUES="0.80 0.85 0.90 0.95" \
+PROTOCOL=ICMPv6 \
+GRANULARITY_CORRECTION=1 \
+RUN_TIMEOUT_SECONDS=86400 \
+bash optimized/run_top_p_series.sh
+```
 
-## Acknowledgement
+Outputs are written under `optimized/online-results/ICMPv6/` and `optimized/logs/ICMPv6/` (both gitignored). Each completed run directory contains `summary.json`, `events.jsonl`, `online_finetune/online_finetune.jsonl`, and `generated/` / `zmap/` working files. The series script skips groups whose `summary.json` has `complete == true` and refuses to append to an existing incomplete run directory.
 
+To run a single group manually:
+
+```bash
+LOCAL_IPV6="$LOCAL_IPV6" INTERFACE="$INTERFACE" ZMAP_PATH="$ZMAP_PATH" \
+TOP_P=0.80 RUN_ID=online-base16-hexrope-top080-partial-refine-b50-feedback \
+OUTPUT_ROOT="$PWD/optimized/online-results/ICMPv6" DEVICE="$DEVICE" \
+INPUT="$PWD/optimized/data/Target_ICMPv6_latest.csv" GRANULARITY_CORRECTION=1 \
+bash optimized/run_base16_online_pipeline.sh
+```
+
+### Fixed experimental settings
+
+| Component | Parameter | Value |
+|---|---|---|
+| Model | Encoding / positional encoding | base16 nibble + RoPE (`rope_base=10000`) |
+| Model input | Max length | `9` |
+| Sampling | Top-p | **0.80 / 0.85 / 0.90 / 0.95** (baseline `0.98`) |
+| Sampling | Temperature / seed | `1.0` / `0` |
+| Budget | Per-BGP unique candidates `B` | `50` |
+| Budget | Max generation attempts `A` | `150` (`--no-fixed-raw-budget`) |
+| Generation | Batch / group size | `1024` / `1024`; KV cache on; decode dedup off |
+| Online feedback | Fine-tuning | batch `20`, lr `1e-5`, steps `1`, grad clip `1.0`, flush partial, no checkpoints, min suffix bits `1` |
+| Granularity correction | Switch | enabled by default; disable with `GRANULARITY_CORRECTION=0` |
+| Partial refine | Settings | min hits `1`, depth `4`, children `2`, per-BGP budget units `8`, global `1024`, fullscan `1024`, max suffix bits `8` |
+| Scanning | Protocol / threshold | ZMapv6 mixed scan (`icmp6_echoscan` for ICMPv6), response threshold `1.0`, workers `2`, cooldown `2.0 s` |
+| Scanning | Rate | `10 Mbps` / `48 B` per packet -> batch rate `26041 pps`; `bgp-rate=10`, `as-rate=0` |
+| Scanning | Limits | `scan-batch-candidates=100000`, `queue-capacity=200000`, `scan-max-wait=20 s`, `max-idle-passes=16` |
+
+Override `SCAN_BANDWIDTH_MBPS` or `BATCH_RATE` if the host bandwidth or packet size differs. Only a 256-row synthetic placeholder ICMPv6 context CSV is bundled. For real experiments replace `optimized/data/Target_ICMPv6_latest.csv` (or pass `INPUT`) with your authorized context CSV; for other protocols place `Target_<PROTOCOL>_latest.csv` under `optimized/data/` and set `PROTOCOL=ICMPv6`, `TCP80`, `TCP443`, `TCP22`, or `UDP53`.
+
+### Output metrics and cost accounting
+
+`summary.json` is the authoritative per-run summary. Important fields:
+
+- `complete`, `contexts`, `confirmed_frps`
+- `totals.generated` / `totals.generation_attempts` — unique candidates and raw generation attempts
+- `totals.scanner_probes` — actual probe packets sent
+- `totals.candidate_probe_packets`, `totals.correction_probe_packets`, `totals.partial_refine_probe_packets`
+- `totals.screen_jobs`, `correction_jobs`, `partial_refine_jobs_scanned`, `scanned_jobs`
+- `totals.zmap_batches`, `totals.probe_batch_calls`, `timing_seconds`
+- `online_finetune` — update rounds, training samples, skipped short-suffix confirmations
+
+**Cost reporting convention:** always report probe cost in both units:
+
+1. actual probe packets: `totals.scanner_probes`;
+2. 16-packet budget units: `scanner_probes / 16` (e.g. `16` packets = `1` budget unit).
+
+Do not mix actual probe packets with nominal candidate/task counts.
+
+### Archived ICMPv6 Top-p summary (`optimized/results/ICMPv6-top-p-20261224/metrics.json`)
+
+These archived full-network runs used 270,262 real contexts, `B=50`, `A=150`, `T=1.0`, granularity correction enabled; only the numeric metrics summary is stored here (the bundled target CSV is a synthetic placeholder and is not the input of these runs).
+
+| Top-p | Confirmed FRPs | Unique generated | Generation attempts | Actual probe packets | 16-packet budget units | Total time (s) | Online updates |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.80 | 13,706 | 3,444,844 | 39,144,034 | 4,240,235 | 265,014.6875 | 5,313.58 | 370 |
+| 0.85 | 14,880 | 5,012,216 | 38,673,083 | 5,894,542 | 368,408.875 | 5,376.27 | 427 |
+| 0.90 | 16,157 | 6,160,363 | 38,291,618 | 7,182,421 | 448,901.3125 | 5,482.93 | 492 |
+| 0.95 | 22,320 | 11,005,985 | 35,164,027 | 12,606,401 | 787,900.0625 | 5,663.40 | 810 |
+
+## Original pipeline (`original/`)
+
+### Included inputs
+
+- `model/Gungnir.pth`: original model weights (260-token vocabulary, sinusoidal Transformer).
+- `data/Population_Gungnir_sample.csv`: compact synthetic placeholder CSV (51 rows) that `Tokendict.load_csv_data` turns into the exact 260-token vocabulary/ID mapping required by the checkpoint.
+- `Prediction/Target_ICMPv6.csv`: 256-row synthetic placeholder ICMPv6 context CSV accepted by `Strategy.py`.
+- `data/latestv6.dat` and `data/as_org_category.csv`: synthetic pyasn/AS lookup placeholders covering the documentation prefixes and ASNs.
+- `data/FRPseed/ICMPv6.txt`: 5,000 synthetic placeholder seed prefixes under `2001:db8::/32`.
+- `data/routingprefix.txt`: 100 synthetic placeholder `"<ipv6/cidr>\t<asn>"` lines for `make_Prediction.py`.
+
+The full real `Population_Gungnir.csv` (2.8 GB), full FRP seed list (377 MB), full BGP database, and full network target/routing inputs are not bundled. The bundled placeholders are sufficient for format checks and smoke tests only; replace them with your own authorized data for production runs (or skip regeneration of the target CSV and pass your real target CSV to `Strategy.py`).
+
+### Quick start
+
+Run the commands from `original/` so relative paths in `Config.py` resolve:
+
+```bash
+cd original
+```
+
+Optional: build a target CSV from routing prefixes (the 100-line sample yields 100 rows):
+
+```bash
+"$PYTHON" make_Prediction.py --target_type ICMPv6 \
+  --seedfile data/FRPseed/ICMPv6.txt \
+  --routingprefix_file data/routingprefix.txt \
+  --Prediction_path /tmp/Target_demo.csv
+```
+
+Generate candidate FRPs from a small smoke target (2 rows, 50 samples each):
+
+```bash
+head -n 2 Prediction/Target_ICMPv6.csv > /tmp/Target_smoke.csv
+: > /tmp/PredictionFRP_smoke.txt
+"$PYTHON" Strategy.py --target_type ICMPv6 \
+  --seedfile data/FRPseed/ICMPv6.txt \
+  --Prediction_path /tmp/Target_smoke.csv \
+  --genarate_FRP_path /tmp/PredictionFRP_smoke.txt
+```
+
+For a full real run, replace the synthetic input with your authorized target CSV, point `--Prediction_path` to it, clear the output file first (`Strategy.py` appends), and increase runtime expectations (the archived full protocol run used 271,287 contexts x 50 samples).
+
+Probe candidate prefixes and run granularity correction:
+
+```bash
+"$PYTHON" trap_det/trap.py \
+  --predict_path /tmp/PredictionFRP_smoke.txt \
+  --bgp-dat data/latestv6.dat \
+  --local_ipv6 "$LOCAL_IPV6" \
+  --generated_folder /tmp/gungnir/generated \
+  --zmap_folder /tmp/gungnir/zmap \
+  --outputfrp /tmp/gungnir/confirmed.txt \
+  --protocol icmp \
+  --response-threshold 1.0 \
+  --no-early-stop \
+  --batch-rate 0 \
+  --bgp-rate 10 \
+  --as-rate 0 \
+  --batch-targets 0
+```
+
+`--response-threshold 1.0 --no-early-stop` reproduces the paper's 16/16 probe accounting. `trap_det/trap.py` accepts `GUNGNIR_ZMAP_PATH` (default `zmap`) and invokes it via `sudo -n`.
+
+Optional end-to-end orchestration (generation -> probing -> shortest-prefix filtering -> publication):
+
+```bash
+LOCAL_IPV6="$LOCAL_IPV6" INTERFACE="$INTERFACE" \
+PROTOCOLS="ICMPv6" PYTHON="$PYTHON" \
+ZMAP_PATH="$ZMAP_PATH" \
+bash run_week.sh
+```
+
+`run_week.sh` stores run artifacts under `original/results/<run_id>/` and publishes final prefixes under `original/published/<proto>/` by default. Other protocols require their own `data/FRPseed/<proto>.txt`, routing prefixes, and lookup inputs.
+
+## Notes and troubleshooting
+
+- **`LOCAL_IPV6` mismatch:** the scripts check `ip -6 addr show dev "$INTERFACE"` for `inet6 $LOCAL_IPV6/`; a mismatch aborts before sending probes.
+- **`sudo -n` failure:** configure passwordless sudo for ZMap, or run as root.
+- **Missing `zmap`:** install a ZMap build with IPv6 modules, or set `ZMAP_PATH` (optimized) / `GUNGNIR_ZMAP_PATH` (original, also accepted by `zmapv6_runtime.py`). `GUNGNIR_GATEWAY_MAC` is optional for hosts that need an explicit gateway MAC.
+- **Granularity-correction ablation:** compare `GRANULARITY_CORRECTION=1` (default) with `GRANULARITY_CORRECTION=0` under identical Top-p, budget, model, and input. In the no-correction arm, a candidate passing the 16/16 check is confirmed at its predicted prefix length without upward parent probing; summary records `granularity_correction.enabled`, `direct_confirmations`, `correction_jobs`, and `correction_probe_packets`.
+- **Training data:** `optimized/` does not need the training CSV because `model/vocab.pkl` is bundled; set `DATASET=/path/to/Population_Gungnir_base16.csv` only if rebuilding the vocabulary or retraining. `original/` uses the compact synthetic `data/Population_Gungnir_sample.csv` only to rebuild its vocabulary.
+- **Model config:** `optimized/model/config.json` keeps only relative provenance paths; runtime validation requires `routing_prefix_encoding = base16_nibble_right_pad_v1`, `positional_encoding = rope`, and `rope_base`.
+
+Only probe networks you are authorized to measure.
 
 ## Citation
 
@@ -264,7 +359,7 @@ Gungnir, Luori (conference version), and its journal extension (IEEE Transaction
   volume={},
   number={},
   pages={1-12},
-  keywords={Protocols;Current measurement;Reinforcement learning;Transforms;Routing;Optimization;IPv6;fully responsive prefix;active probing},
+  keywords={Protocols;Current measurement;Internet;Transforms;Routing;Optimization;IPv6;fully responsive prefix;active probing},
   doi={10.1109/ICNP61940.2024.10858548}}
 ```
 
@@ -280,7 +375,3 @@ Gungnir, Luori (conference version), and its journal extension (IEEE Transaction
   keywords={Probes;Internet;Seeds (agriculture);Trees (botanical);Vegetation;Measurement;Ports (computers);Pediatrics;Conferences;Routing;IPv6;fully responsive prefix;active probing},
   doi={10.1109/TON.2026.3715537}}
 ```
-
-## License
-
-This project is released under the [Apache 2.0 license](LICENSE).

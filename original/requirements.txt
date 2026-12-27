@@ -1,0 +1,4 @@
+torch>=2.0
+numpy>=1.23
+pandas>=1.5
+pyasn>=1.6

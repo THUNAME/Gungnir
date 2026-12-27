@@ -1,9 +1,9 @@
-
-*.pyc
-nohup.out
 __pycache__/
-state/**
-Prediction/**
-model/**
-data/**
-MAPD/work/
+*.pyc
+online-results/
+logs/
+.local-tools/
+original/results/
+original/published/
+original/Prediction/PredictionFRP_*.txt
+original/data/Population_Gungnir_generated.csv

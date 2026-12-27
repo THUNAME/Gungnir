@@ -1,0 +1,31 @@
+{
+  "encoding": "base16",
+  "trainer": "train_base16_seed_aug_cached_ddp.py",
+  "ddp_world_size": 2,
+  "global_batch_size": 256,
+  "local_batch_size": 128,
+  "base": 16,
+  "bits_per_token": 4,
+  "routing_prefix_encoding": "base16_nibble_right_pad_v1",
+  "positional_encoding": "rope",
+  "rope_base": 10000.0,
+  "vocab_size": 1247,
+  "output_vocab_size": 1247,
+  "output_head_mode": "full",
+  "fixed_vocab": "model/vocab.pkl",
+  "dataset": "data/Population_Gungnir_base16.csv",
+  "encoded_cache": "data/Population_Gungnir_base16_hexrope.encoded.npz",
+  "oov_mode": "field_specific_unchanged",
+  "field_oov_tokens": {
+    "OOV_ACTIVE_TYPE_TOKEN": 19,
+    "OOV_CATEGORY_TOKEN": 20,
+    "OOV_SUBCATEGORY_TOKEN": 21,
+    "OOV_ORG_TOKEN": 22,
+    "OOV_AS_TOKEN": 23
+  },
+  "epochs": 50,
+  "batch_size": 256,
+  "accumulation_steps": 2,
+  "learning_rate": 0.0003,
+  "sample_weighted_loss": true
+}
