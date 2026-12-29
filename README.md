@@ -15,9 +15,13 @@ Both directories are self-contained: each includes its own model weights, vocabu
 .
 ├── README.md / README.zh.md
 ├── .gitignore / .gitattributes
-├── environment.yml                   # conda environment (Python 3.8 + torch/numpy/pandas/pyasn)
+├── environment.yml                   # conda environment (Python 3.8 + torch/numpy/pandas/pyasn/matplotlib)
 ├── .env.example                      # runtime environment template (placeholders only)
 ├── docs/figures/                     # selected figures from the paper (English labels)
+├── experiments/                      # paper experiment data/settings, verification and plotting scripts
+│   ├── README.md / settings.json     # verified settings, provenance, known paper discrepancies
+│   ├── data/                         # aggregate CSV/JSON results + paper table transcriptions
+│   └── scripts/                      # verify_data.py, noise replay, figure regeneration
 ├── original/                         # ICNP 2025 original Gungnir (pre-optimization)
 │   ├── config.py                     # relative-path defaults (run from original/)
 │   ├── vocabulary.py                 # TokenVocabulary: 260-entry word-level vocabulary
@@ -34,7 +38,7 @@ Both directories are self-contained: each includes its own model weights, vocabu
 │   ├── vocab_Gungnir.csv
 │   ├── model/Gungnir.pth             # original trained model (260-token vocab)
 │   ├── data/
-│   │   ├── Population_Gungnir_sample.csv   # compact synthetic CSV preserving the 260-token vocab
+│   │   ├── Population_Gungnir_sample.csv   # 119-row synthetic CSV preserving the 260-token vocab
 │   │   ├── as_org_category.csv             # synthetic AS lookup placeholder (documentation ASNs)
 │   │   ├── latestv6.dat                    # synthetic pyasn BGP DB placeholder (16 doc prefixes)
 │   │   ├── routingprefix.txt               # 100 synthetic placeholder "<cidr>\t<asn>" lines
@@ -80,6 +84,17 @@ Both directories are self-contained: each includes its own model weights, vocabu
 ## Data notice
 
 All IPv6 prefixes, BGP contexts, seed prefixes, routing prefixes, pyasn database entries, and AS lookup entries shipped in this repository are **synthetic placeholders** built from RFC 3849 documentation space (`2001:db8::/32`), RFC 5398 documentation ASNs (`64496-64511`), and placeholder labels. Sample data is included for all five supported protocol labels (`ICMPv6`, `TCP22`, `TCP80`, `TCP443`, `UDP53`). No real host IPv6 addresses, credentials, or measurement data are included; `.env.example` uses placeholders only and `.env` is gitignored. The bundled files are for smoke tests and format demonstration only; replace them with your own authorized data before running real scans or reproducing paper results. Model weights and the 260-token vocabulary labels are kept unchanged for checkpoint compatibility (vocabulary labels are public AS-registry metadata).
+
+## Paper experimental data (`experiments/`)
+
+The `experiments/` directory packages the paper's evaluation data and settings in aggregate,
+privacy-safe form so that the reported tables and core figures can be verified and regenerated:
+
+- `experiments/settings.json` — verified targets, model/training/inference/screening settings, cost-accounting conventions, and a machine-readable list of paper-vs-artifact discrepancies.
+- `experiments/data/` — 261,943-sample training dataset statistics, encoding-granularity results, ICMPv6 Top-p sweep, 36-row four-protocol table, probing-efficiency inputs, runtime stage timings, noise-sensitivity reproduction, paper table transcriptions, and SHA-256 manifest.
+- `experiments/scripts/` — run `python3 experiments/scripts/verify_data.py` to recompute and validate all reproducible paper numbers (standard library only); plotting scripts regenerate the paper figures from the aggregate CSVs.
+
+See [`experiments/README.md`](experiments/README.md) for full provenance and the verification findings. Key items requiring attention in the manuscript: the main TCP/80, TCP/443 and TCP/22 runs actually used Top-p = 0.98 (ICMPv6 uses 0.95); the bundled model was trained with Adam lr `3e-4`, effective batch 512 (global 256 x accum 2) on 2-GPU DDP, and inference batch 1024; measured pre-training time is 0.336 h (1,211 s), not 6.8 h; the legacy positional-encoding and dataset-comparison tables have no source artifacts in the workspace.
 
 ## Key paper figures
 
@@ -127,7 +142,7 @@ Selected figures from the Gungnir manuscript, shown in English by default. The f
 
 - Linux host with IPv6 connectivity and a configured IPv6 source address on the probing interface
 - Python 3.8+ (verified with Python 3.8 and PyTorch 2.1.2)
-- `torch>=2.0`, `pyasn>=1.6`; `original/` additionally needs `numpy` and `pandas`
+- `torch>=2.0`, `pyasn>=1.6`; `original/` additionally needs `numpy` and `pandas`; `experiments/` plotting scripts need `matplotlib` (verification scripts use only the standard library)
 - ZMapv6 build with `icmp6_echoscan`, `ipv6_tcp_synscan`, and `ipv6_dns`
 - root or password-free `sudo -n` for ZMap raw-socket access
 
@@ -265,7 +280,7 @@ These archived full-network runs used 270,262 real contexts, `B=50`, `A=150`, `T
 ### Included inputs
 
 - `model/Gungnir.pth`: original model weights (260-token vocabulary, sinusoidal Transformer).
-- `data/Population_Gungnir_sample.csv`: compact synthetic placeholder CSV (51 rows) that `TokenVocabulary.load_from_csv` turns into the exact 260-token vocabulary/ID mapping required by the checkpoint.
+- `data/Population_Gungnir_sample.csv`: compact synthetic placeholder CSV (119 data rows + header) that `TokenVocabulary.load_from_csv` turns into the exact 260-token vocabulary/ID mapping required by the checkpoint; context labels are public AS-registry metadata and all prefix bitstrings are synthetic documentation-space placeholders.
 - `Prediction/Target_ICMPv6.csv`: 256-row synthetic placeholder ICMPv6 context CSV accepted by `generate.py`.
 - `data/latestv6.dat` and `data/as_org_category.csv`: synthetic pyasn/AS lookup placeholders covering the documentation prefixes and ASNs.
 - `data/FRPseed/ICMPv6.txt`: 5,000 synthetic placeholder seed prefixes under `2001:db8::/32`.

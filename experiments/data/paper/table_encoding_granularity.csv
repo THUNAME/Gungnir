@@ -1,0 +1,4 @@
+metric,base2,base4,base16,unit
+Cov_Routing,427,434,495,count
+Cov_AS,38,38,63,count
+Cov_Space,4.57e28,4.56e28,4.56e28,addresses

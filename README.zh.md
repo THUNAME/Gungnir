@@ -15,9 +15,13 @@
 .
 ├── README.md / README.zh.md
 ├── .gitignore / .gitattributes
-├── environment.yml                   # conda 环境（Python 3.8 + torch/numpy/pandas/pyasn）
+├── environment.yml                   # conda 环境（Python 3.8 + torch/numpy/pandas/pyasn/matplotlib）
 ├── .env.example                      # 运行环境变量模板（仅占位值）
 ├── docs/figures/                     # 论文关键图（英文标注 PNG）
+├── experiments/                      # 论文实验数据/设定、校验与绘图脚本
+│   ├── README.md / settings.json     # 已核实设定、数据来源、论文与产物差异清单
+│   ├── data/                         # 聚合 CSV/JSON 结果及论文表格转录
+│   └── scripts/                      # verify_data.py、噪声复现与绘图脚本
 ├── original/                         # ICNP 2025 原始 Gungnir（优化前）
 │   ├── config.py                     # 相对路径默认配置（在 original/ 下运行）
 │   ├── vocabulary.py                 # TokenVocabulary：260 项词级词表
@@ -34,7 +38,7 @@
 │   ├── vocab_Gungnir.csv
 │   ├── model/Gungnir.pth             # 原始训练模型（260 词表）
 │   ├── data/
-│   │   ├── Population_Gungnir_sample.csv   # 可重建 260 词表的紧凑合成 CSV
+│   │   ├── Population_Gungnir_sample.csv   # 可重建 260 词表的 119 行合成 CSV
 │   │   ├── as_org_category.csv             # 合成 AS 查询占位表（文档 ASN）
 │   │   ├── latestv6.dat                    # 合成 pyasn BGP 占位库（16 条文档前缀）
 │   │   ├── routingprefix.txt               # 100 行合成占位 "<cidr>\t<asn>"
@@ -80,6 +84,16 @@
 ## 数据说明
 
 本仓库随附的所有 IPv6 前缀、BGP 上下文、种子前缀、路由前缀、pyasn 数据库条目与 AS 查询表项均为**合成占位数据**，由 RFC 3849 文档地址空间（`2001:db8::/32`）、RFC 5398 文档 ASN（`64496-64511`）和占位标签构造。仓库为五种受支持协议标签（`ICMPv6`、`TCP22`、`TCP80`、`TCP443`、`UDP53`）均提供示例数据。仓库不包含真实主机 IPv6 地址、凭据或测量数据；`.env.example` 仅含占位值，`.env` 已加入 gitignore。内置文件仅用于冒烟测试与格式演示；进行真实扫描或复现论文结果前请替换为您已获授权的数据。模型权重与 260 项词表标签为保持 checkpoint 兼容性而未改动（词表标签属于公开 AS 注册信息）。
+
+## 论文实验数据（`experiments/`）
+
+`experiments/` 目录以聚合、无隐私泄露的形式收录论文实验数据与设定，便于校验并重新生成论文表格与核心图：
+
+- `experiments/settings.json`：已核实的目标规模、模型/训练/推理/探测设定、成本口径，以及可机读的论文与产物差异清单。
+- `experiments/data/`：261,943 条训练数据统计、编码粒度结果、ICMPv6 Top-p 扫描、36 行四协议对比、探测效率输入、运行阶段耗时、噪声敏感性复现、论文表格转录与 SHA-256 清单。
+- `experiments/scripts/`：运行 `python3 experiments/scripts/verify_data.py` 即可重算并校验论文中所有可复现数字（仅依赖标准库）；绘图脚本可由聚合 CSV 重新生成论文图。
+
+完整来源说明与核查结论见 [`experiments/README.md`](experiments/README.md)。需要留意并修正论文的要点：TCP/80、TCP/443、TCP/22 主实验实际使用 Top-p = 0.98（ICMPv6 为 0.95）；随附模型实际以 Adam lr `3e-4`、有效 batch 512（global 256 × accum 2）、2-GPU DDP 训练，推理 batch 为 1024；实测预训练耗时为 0.336 h（1,211 s），而非 6.8 h；位置编码对比表与数据集对比表为旧版结果，当前工作区无源数据。
 
 ## 论文关键图
 
@@ -127,7 +141,7 @@
 
 - 具备 IPv6 连通性的 Linux 主机，且探测网卡已配置 IPv6 源地址
 - Python 3.8+（已用 Python 3.8 与 PyTorch 2.1.2 验证）
-- `torch>=2.0`、`pyasn>=1.6`；`original/` 另需 `numpy`、`pandas`
+- `torch>=2.0`、`pyasn>=1.6`；`original/` 另需 `numpy`、`pandas`；`experiments/` 绘图脚本需要 `matplotlib`（校验脚本仅依赖标准库）
 - 支持 `icmp6_echoscan`、`ipv6_tcp_synscan`、`ipv6_dns` 的 ZMapv6
 - root 或免密 `sudo -n`（ZMap 需要 raw socket 权限）
 
@@ -265,7 +279,7 @@ bash optimized/run_base16_online_pipeline.sh
 ### 内置输入
 
 - `model/Gungnir.pth`：原始模型权重（260 词表、正弦位置编码 Transformer）。
-- `data/Population_Gungnir_sample.csv`：紧凑合成占位 CSV（51 行），`TokenVocabulary.load_from_csv` 可据此重建 checkpoint 所需的完整 260 项词表/ID 映射。
+- `data/Population_Gungnir_sample.csv`：紧凑合成占位 CSV（119 行数据 + 表头），`TokenVocabulary.load_from_csv` 可据此重建 checkpoint 所需的完整 260 项词表/ID 映射；上下文标签为公开 AS 注册信息，所有前缀比特串均为文档空间合成占位值。
 - `Prediction/Target_ICMPv6.csv`：256 行合成占位 ICMPv6 上下文 CSV，可直接供 `generate.py` 使用。
 - `data/latestv6.dat` 与 `data/as_org_category.csv`：覆盖文档前缀与文档 ASN 的合成 pyasn/AS 查询占位数据。
 - `data/FRPseed/ICMPv6.txt`：5,000 条位于 `2001:db8::/32` 下的合成占位种子前缀。

@@ -1,0 +1,223 @@
+{
+  "schema_version": 1,
+  "description": "Provenance, derivation rules and SHA-256 checksums for the paper experiment data package.",
+  "paper_snapshot": {
+    "file": "paper/major1017.tex",
+    "commit": "8fde1ee",
+    "note": "Data package prepared from the current manuscript; paper was not modified."
+  },
+  "privacy": {
+    "policy": "Only aggregate metrics, public AS-registry metadata and synthetic documentation-space placeholders are included. No real IPv6 prefixes, host addresses, raw ZMap/FRP-watcher records, target BGP contexts, or credentials are shipped.",
+    "excluded_raw_data": [
+      "FRP-watcher server_routing snapshot prefix lists",
+      "confirmed FRP prefix lists and candidate traces",
+      "BGP target context CSVs and routingprefix/seed lists with real addresses",
+      "ZMap outputs and scan logs",
+      "host/network configuration and credentials"
+    ]
+  },
+  "files": [
+    {
+      "path": "data/training_dataset_stats.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "gungnir-base16-padded/data/Population_Gungnir_base16.csv"
+      ],
+      "derivation": "Group Population_Gungnir_base16.csv by active_type; count samples and unique routing_prefix values; verify max seeds per routing prefix = 1000.",
+      "verification_status": "verified_exact"
+    },
+    {
+      "path": "data/encoding_training_history.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "encoding_online/models/binary/training_history.jsonl",
+        "encoding_online/models/base4/training_history.jsonl",
+        "gungnir-base16-hexrope/model/training_history.jsonl"
+      ],
+      "derivation": "Merge 50-epoch training histories (loss, elapsed_seconds, learning_rate) for binary/base4/base16 into one table. base16 columns equal optimized/model/training_history.jsonl.",
+      "verification_status": "verified_against_bundled_history"
+    },
+    {
+      "path": "data/encoding_granularity.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "encoding_experiment/results/online_scan_correction_summary.csv",
+        "encoding_experiment/scan_results/{binary,base4,base16}_corrected.jsonl",
+        "filtered_results/server_routing_latest/TCP80_last7days_20261212_20261219.txt"
+      ],
+      "derivation": "Unfiltered columns from online_scan_correction_summary.csv. Filtered columns: take corrected_frp prefixes, remove prefixes equal to/contained in/overlapping the 2,429-prefix TCP80 7-day snapshot (including one base16 /47 supernet that contains a snapshot prefix), then apply shortest-covering de-duplication; compute FRPs, distinct owner BGP prefixes, distinct owner ASes, sum(2^(128-prefixlen)).",
+      "verification_status": "verified_against_paper_table"
+    },
+    {
+      "path": "data/icmpv6_top_p_metrics.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "filtered_results/icmpv6_top0{80,85,90,95}_budget_truncation.json",
+        "filtered_results/icmpv6_top0{80,85,90,95}_corr_parent_removed_budget_truncation.json"
+      ],
+      "derivation": "For each Top-p and B=10/30/50: with_correction from rows[].filtered; without_correction from rows[].subset_filtered; include nominal_16pack_budget_units and selected_candidates.",
+      "verification_status": "verified_against_paper_text_and_archived_metrics"
+    },
+    {
+      "path": "data/icmpv6_top_p_run_summary.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "optimized/results/ICMPv6-top-p-20261224/metrics.json",
+        "filtered_results/icmpv6_top0{80,85,90,95}_budget_truncation.json"
+      ],
+      "derivation": "Run counters/timing from bundled archived metrics.json; filtered unique FRP counts and actual B=50 scanner probes from the matching budget truncation JSONs.",
+      "verification_status": "verified_exact"
+    },
+    {
+      "path": "data/multiprotocol_results.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "filtered_results/icmpv6_top095_budget_truncation.json",
+        "filtered_results/tcp80_hexrope_budget_truncation.json",
+        "filtered_results/tcp443_hexrope_budget_truncation.json",
+        "filtered_results/tcp22_hexrope_budget_truncation.json",
+        "figure_aux_data/luori_{icmpv6,tcp80,tcp443,tcp22}_budget_summary.json",
+        "figure_aux_data/luori_{icmpv6,tcp80,tcp443,tcp22}_early_stop_summary.json",
+        "figure_aux_data/mapd_summary_coverage.json"
+      ],
+      "derivation": "36 rows (4 protocols x 3 methods x 3 budgets). Gungnir: filtered metrics + selected_candidates/nominal_16pack_units from truncation rows, B=50 actual scanner probes; top_p parsed from source run directory names. Luori: fixed_candidate_cutoff metrics/costs, nominal_16pack_units=selected_candidates for efficiency table, figure_x_16pack_units=full_packets/16, early_stop_counterfactual_packets from early-stop replay. MAPD: budget rows hit_prefixes/hit_target_prefixes/covered_as/address_space_addresses/units_16/probe_packets.",
+      "verification_status": "verified_against_paper_table"
+    },
+    {
+      "path": "data/runtime_stages.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "gungnir-base16-hexrope/online-results/ICMPv6/online-base16-hexrope-top095-partial-refine-b50-feedback/summary.json",
+        "gungnir-base16-hexrope/online-results/TCP80/online-base16-hexrope-top098-partial-refine-b50-feedback/summary.json",
+        "gungnir-base16-hexrope/online-results/TCP443/online-base16-hexrope-top098-partial-refine-b50-feedback/summary.json",
+        "gungnir-base16-hexrope/online-results/TCP22/online-base16-hexrope-top098-partial-refine-b50-feedback/summary.json"
+      ],
+      "derivation": "Per-protocol timing_seconds and totals from completed B=50 summaries. scanning_seconds=prober_seconds+corrector_seconds; feedback_seconds=online_finetuning; hours=seconds/3600. Stage values overlap and must not be summed for end-to-end time.",
+      "verification_status": "verified_stage_averages_against_paper_formulas"
+    },
+    {
+      "path": "data/noise_sensitivity.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "paper Appendix table tab:noise_sensitivity"
+      ],
+      "derivation": "Paper values plus deterministic exact DP solution of Algorithm 1 for l_bgp=48, l_pred=64, l_true=60 with independent false negatives; q=1-(1-p_flip)^16. Validated by experiments/scripts/reproduce_noise_sensitivity.py.",
+      "verification_status": "verified_within_50k_mc_tolerance"
+    },
+    {
+      "path": "data/paper/table_encoding_granularity.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table tab:encoding_granularity"
+      ],
+      "derivation": "Transcribed paper table (filtered values).",
+      "verification_status": "verified_against_aggregate_data"
+    },
+    {
+      "path": "data/paper/table_multiprotocol.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table tab:app_multiprotocol"
+      ],
+      "derivation": "Transcribed 36-row appendix table.",
+      "verification_status": "verified_against_aggregate_data"
+    },
+    {
+      "path": "data/paper/table_probing_efficiency.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table tab:probing_efficiency"
+      ],
+      "derivation": "Transcribed 12-row efficiency table.",
+      "verification_status": "verified_by_recomputation"
+    },
+    {
+      "path": "data/paper/table_runtime.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table Comparison"
+      ],
+      "derivation": "Transcribed runtime table; pretraining 6.8 h flagged as unsupported by bundled model training history.",
+      "verification_status": "stage_averages_verified_pretraining_discrepancy_documented"
+    },
+    {
+      "path": "data/paper/table_pe_comparison.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table PE_result"
+      ],
+      "derivation": "Transcribed paper legacy table; no source artifacts found in workspace.",
+      "verification_status": "legacy_unverified"
+    },
+    {
+      "path": "data/paper/table_dataset_comparison.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table tab:dataset"
+      ],
+      "derivation": "Transcribed paper ecosystem comparison table; external measurement source not in Gungnir repo.",
+      "verification_status": "legacy_unverified"
+    },
+    {
+      "path": "data/paper/table_noise_sensitivity.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table tab:noise_sensitivity"
+      ],
+      "derivation": "Transcribed noise-sensitivity table.",
+      "verification_status": "verified_within_50k_mc_tolerance"
+    }
+  ],
+  "discrepancies_summary": [
+    "Main TCP80/TCP443/TCP22 runs use Top-p=0.98 (paper text says 0.95 for all protocols); ICMPv6 main uses 0.95.",
+    "Bundled model trained with Adam lr=3e-4, global batch 256 x accum 2 (effective 512), 2-GPU DDP, 50 epochs; inference generator batch/group size 1024; paper text lists lr=0.001, batch 512, single RTX 4090.",
+    "Measured pre-training time is 1211.195 s = 0.336 h, not 6.8 h; stage averages (1.695 h generation, 1.768 h scanning, 0.0587 h feedback, 2.475 h overlapped total) match paper runtime table.",
+    "Encoding granularity table matches filtered+shortest-cover data using the union/overlap filter (drops one base16 /47 supernet containing a snapshot prefix); generic equal-or-contained-only rule retains it (496 routing / 1,557 FRPs / 4.565e28).",
+    "TCP22 filter snapshot is 1 day (1,608 prefixes) vs 7 days for other protocols.",
+    "Paper 'up to 2.5x/2.1x/104x' ratios are B=50 maxima; across all budgets maxima are 7.17x routing, 3.90x AS, 382.8x space.",
+    "PE comparison table, paper fig/loss_curves.pdf, dataset-comparison table, and ecosystem measurement tables are legacy/external and not independently verifiable from current workspace artifacts.",
+    "Runtime N=5 extrapolation is based on four measured protocol runs."
+  ],
+  "reproduction": {
+    "verify_command": "python3 experiments/scripts/verify_data.py",
+    "noise_command": "python3 experiments/scripts/reproduce_noise_sensitivity.py --monte-carlo-trials 50000",
+    "plot_commands": [
+      "python3 experiments/scripts/plot_icmpv6_budget_correction.py --output-dir experiments/figures",
+      "python3 experiments/scripts/plot_multiprotocol_overview.py --output-dir experiments/figures",
+      "python3 experiments/scripts/plot_encoding_training_loss.py --output-dir experiments/figures"
+    ],
+    "plot_dependency": "matplotlib>=3.5 (verification scripts are standard-library only)"
+  },
+  "file_checksums": {
+    "experiments/README.md": "f7ad18f3c18c1c88c5b1a8f0ac4c6e3ffa34c8bab5f391a2e564ebbd9a0f7fe4",
+    "experiments/data/encoding_granularity.csv": "39ca3f6e439d2d7f29951d033efdf26b13398e264a4c8b4d4408337beb03a41c",
+    "experiments/data/encoding_training_history.csv": "69c24debce53b607382e2f5144fe2380f15d995c6ca6c8d77d0e9d42e8cada2d",
+    "experiments/data/icmpv6_top_p_metrics.csv": "91a48317f955de1fc34fbc73224fe89be96b42a7b4d77d4e8a286f5144f2967d",
+    "experiments/data/icmpv6_top_p_run_summary.csv": "673f860a70d6b8e8e0f7c873d3424c46cc5adba18c4508e5dc03550bc1849e62",
+    "experiments/data/multiprotocol_results.csv": "8632a5622636ab0f8d8f2c33e8b0186f2506328b058cadeb013b251b7cc473d6",
+    "experiments/data/noise_sensitivity.csv": "80317151c74207137a4ef0c0a9009a36443a9bc79f9ee5dc5479a1a999de5a92",
+    "experiments/data/paper/table_dataset_comparison.csv": "8b367bd87c08da7774f6d5aa60426e619c339d9d29795260202b6d3340f73767",
+    "experiments/data/paper/table_encoding_granularity.csv": "95ac7fda8e3c6827bd57916932fada9d92b900657135783e6651219c2326d238",
+    "experiments/data/paper/table_multiprotocol.csv": "3025fde94a0bfebc3345b8e645d01bf606af6c8278c478dafc5eb92636db2f41",
+    "experiments/data/paper/table_noise_sensitivity.csv": "18d44a267b26c81cd4950d220e44a645cfb6ba6f6d8c9c07f9246d20fae02fe4",
+    "experiments/data/paper/table_pe_comparison.csv": "d9c45b7819b82e9ebb07f7ca9b09ae54f4bc54f36c444856edd806bb38ed4d48",
+    "experiments/data/paper/table_probing_efficiency.csv": "c8efba239b2669d7549105ee476ebac90880e2e3940d77222b7fb0dea588bf06",
+    "experiments/data/paper/table_runtime.csv": "b5bca29a45bd37edb5d6aeaed1a95acfd1877bf656b44dcc861a4ee23c5fe2f2",
+    "experiments/data/runtime_stages.csv": "b647dd7a9c0ff9cdcc79b1c01ab4d951bec808a6a6a0f44306f8d3dfda727d65",
+    "experiments/data/training_dataset_stats.csv": "d0bf8907c3bab71caed9dceaeae6b4ec932c1d3f1cd31ccdd884c5eaa64c7c1c",
+    "experiments/requirements.txt": "fe63f7b343114c9b443b3118a34c8dff1425c5a29d014fd4ee36db3d9a7db4b2",
+    "experiments/scripts/plot_encoding_training_loss.py": "c38d31976553d028749b370c8291137aeaf8c3098cfa266792b643e608a230cf",
+    "experiments/scripts/plot_icmpv6_budget_correction.py": "551cec0122fa71ebe1a987b50fb70c3efe808f15b1057dec02b8b07d43a9ace0",
+    "experiments/scripts/plot_multiprotocol_overview.py": "1326f9902e145beb97afcc3cf75b38638c6aae1598de4e1cfb3930fd65710a1f",
+    "experiments/scripts/reproduce_noise_sensitivity.py": "2d96bc8372850fccea0c59187e3e4b3456313e6c6986402f41dbaf349e6ded05",
+    "experiments/scripts/verify_data.py": "349fd84a7e23f6484b9752320dfd7f87d8b94f36c5ee8e39d00a5930a41bda5a",
+    "experiments/settings.json": "1cb91d12d525abc93388a0803109b05169abe4c9d40804578886393e078c4964",
+    "optimized/model/config.json": "3ef659a05055f83db99a0bc1c1078b246b21389f19769c4ba068d75e3cced355",
+    "optimized/model/training_history.jsonl": "26fc74e37a4e633ebd47a58fb75672825a6f6122d8535f4b0031d196a5c93c81",
+    "optimized/model/Gungnir.pth": "9e5c5a87c2ea4717f6d7bde4a429281ba91655220c45e850a357fe53af53401b",
+    "optimized/model/vocab.pkl": "3c4e492890b1b955fa264aa70097fa684480fccd6fe1b80eaf44bb1c5f2c2120",
+    "optimized/results/ICMPv6-top-p-20261224/metrics.json": "8063db10de8f8053e861916f762690c23c5c4fcf081b6135887d7011af9e6c81",
+    "original/vocab_Gungnir.csv": "7b41cc21781e441a8711a0e0aa41283a9aa853c17a309e5932cc52f908da9cff",
+    "original/data/Population_Gungnir_sample.csv": "2d605b0c31edd8e6cc6b51b5bda1382aa086d4aeb90e5d6b0ae836e18a5ff497"
+  }
+}

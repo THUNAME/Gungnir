@@ -1,0 +1,3 @@
+# Plotting dependencies for experiments/scripts/plot_*.py
+# verify_data.py and reproduce_noise_sensitivity.py use only the Python standard library.
+matplotlib>=3.5

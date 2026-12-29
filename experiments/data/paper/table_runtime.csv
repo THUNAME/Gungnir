@@ -1,0 +1,8 @@
+section,metric,N,luori,gungnir_wo_pipeline,gungnir_w_pipeline,note
+stage,Pre-training Time (h),,~4.9*N,6.8,6.8,One-time model training for Gungnir; per-service MCTS tree construction for Luori
+stage,Scanning Time (h),,,~1.8*N,~2.5*N (pipelined total),"Gungnir only: probing, confirmation, granularity correction"
+stage,Inference Time (h),,~85*N,~1.7*N,,Prefix inference for Gungnir; MCTS search including active probing for Luori
+stage,Feedback Time (h),,,~0.06*N,,Parameter adaptation in the feedback loop
+total,Total Runtime (h),1,89.9,10.3,9.3,Paper Table Comparison
+total,Total Runtime (h),3,269.7,17.4,14.3,Paper Table Comparison
+total,Total Runtime (h),5,449.5,24.4,19.3,Paper Table Comparison

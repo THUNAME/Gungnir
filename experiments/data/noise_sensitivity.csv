@@ -1,0 +1,7 @@
+p_flip_pct,q_formula_pct,q_paper_pct,exact_boundary_paper_pct,exact_boundary_exact_dp_pct,mean_length_error_paper_bits,mean_length_error_exact_dp_bits,mean_coverage_paper_pct,mean_coverage_exact_dp_pct
+0.1,1.5881,1.6,98.4,98.4119,0.02,0.0166,99.2,99.1903
+0.5,7.7069,7.7,92.1,92.2931,0.10,0.0949,95.7,95.7839
+1,14.8542,14.9,84.9,85.1458,0.22,0.2147,91.1,91.2553
+2,27.6202,27.6,72.1,72.3798,0.51,0.5051,81.6,81.8170
+5,55.9873,56.0,44.1,44.0127,1.50,1.5002,55.7,55.7058
+10,81.4698,81.5,18.4,18.5302,2.81,2.8059,27.7,27.9207

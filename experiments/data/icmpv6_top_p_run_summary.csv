@@ -1,0 +1,5 @@
+top_p,complete,contexts,confirmed_frps,unique_output_prefixes,generated,generation_attempts,scanner_probes,candidate_probe_packets,correction_jobs,correction_probe_packets,partial_refine_probe_packets,partial_refine_jobs_scanned,zmap_batches,online_finetune_update_rounds,online_finetune_training_samples,timing_seconds_total,unique_filtered_confirmed_frps,filtered_shortest_cover_removed,actual_probe_packets_b50,actual_16pack_budget_units_b50
+0.80,true,270262,13706,13670,3444844,39144034,4240235,3807786,33285,416065,16384,1024,1034,370,7396,5313.58,6480,104,4240235,265014.6875
+0.85,true,270262,14880,14834,5012216,38673083,5894542,5422758,36324,455400,16384,1024,1032,427,8533,5376.27,7279,155,5894542,368408.875
+0.90,true,270262,16157,16104,6160363,38291618,7182421,6645852,40811,520185,16384,1024,1048,492,9838,5482.93,8092,193,7182421,448901.3125
+0.95,true,270262,22320,22244,11005985,35164027,12606401,11778935,60371,811082,16384,1024,1060,810,16185,5663.4,10616,669,12606401,787900.0625

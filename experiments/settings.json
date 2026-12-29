@@ -1,0 +1,264 @@
+{
+  "schema_version": 1,
+  "paper_snapshot": {
+    "file": "paper/major1017.tex",
+    "commit": "8fde1ee",
+    "note": "Settings below list the verified artifact values together with paper-reported values; discrepancies are collected in the top-level discrepancies array."
+  },
+  "targets": {
+    "bgp_routing_prefixes": 270262,
+    "bgp_source": "RouteViews IPv6 BGP routing table",
+    "evaluated_protocols": ["ICMPv6", "TCP80", "TCP443", "TCP22"],
+    "budgets_per_bgp": [10, 30, 50],
+    "generation_attempt_limit_per_context": 150,
+    "probe_unit_packets": 16,
+    "addresses_per_candidate_probe": 16,
+    "response_threshold": 1.0,
+    "responsive_addresses_required": 16,
+    "response_threshold_rule": "one address sampled from each of the 16 nibble sub-prefixes (0-f); candidate is confirmed as FRP when all 16 respond (T=16/16); early-stop probing stops once threshold is reached or unreachable",
+    "top_p": {
+      "sensitivity_values": [0.80, 0.85, 0.90, 0.95],
+      "paper_claimed_all_main_protocols": 0.95,
+      "verified_main_runs": {
+        "ICMPv6": 0.95,
+        "TCP80": 0.98,
+        "TCP443": 0.98,
+        "TCP22": 0.98
+      }
+    },
+    "temperature": 1.0,
+    "max_generation_length_tokens": 9,
+    "budget_truncation": {
+      "B10_B30": "retrospective truncation of the B=50 candidate trace in candidate acceptance order, first_hit_unmatched=0; not independent B=10/30 online reruns",
+      "B50": "complete run",
+      "cost_meaning": "B=10/30 costs are nominal selected_candidates*16 packets; only B=50 has measured scanner probe packets"
+    },
+    "filter_snapshots": {
+      "rule": "remove result FRP prefix if equal to or contained in any BGP FRP prefix of the merged FRP-watcher server_routing window (shortest-covering de-duplication is then applied to retained FRPs)",
+      "shortest_cover_rule": "if one confirmed prefix equals or contains another, keep only the shortest (widest) covering prefix",
+      "windows": {
+        "TCP80": {"days": 7, "dates": "2026-12-12..2026-12-19", "prefixes": 2429},
+        "TCP443": {"days": 7, "dates": "2026-12-12..2026-12-19", "prefixes": 2494},
+        "TCP22": {"days": 1, "dates": "2026-12-19", "prefixes": 1608},
+        "ICMPv6": {"days": 7, "dates": "2026-12-12..2026-12-19", "prefixes": 7246, "extra": "plus low-rate verified BGP FRP list"}
+      }
+    }
+  },
+  "training_dataset": {
+    "total_samples": 261943,
+    "per_protocol_samples": {
+      "ICMPv6": 102313,
+      "TCP80": 71008,
+      "TCP443": 53244,
+      "TCP22": 35378
+    },
+    "per_protocol_routing_prefixes": {
+      "ICMPv6": 2996,
+      "TCP80": 1275,
+      "TCP443": 1113,
+      "TCP22": 343
+    },
+    "max_samples_per_routing_prefix": 1000,
+    "construction": "shortest-covering filtering per protocol, map seeds to covering BGP routing prefix, deterministic cap of 1000 seeds per routing prefix, no synthetic duplication or resampling",
+    "encoding": "base16 nibble (4 bits per token)",
+    "routing_prefix_encoding": "base16_nibble_right_pad_v1 (right-padded to a nibble boundary)",
+    "sequence_wrapping": ["BOS", "EOS"],
+    "max_sequence_length_tokens": 38,
+    "vocab_size": 1247,
+    "output_vocab_size": 1247,
+    "output_head_mode": "full",
+    "oov_mode": "field_specific_unchanged",
+    "field_oov_token_ids": {
+      "OOV_ACTIVE_TYPE_TOKEN": 19,
+      "OOV_CATEGORY_TOKEN": 20,
+      "OOV_SUBCATEGORY_TOKEN": 21,
+      "OOV_ORG_TOKEN": 22,
+      "OOV_AS_TOKEN": 23
+    }
+  },
+  "model": {
+    "name": "Gungnir base16 + RoPE",
+    "architecture": "Transformer encoder stack with causal mask and RoPE injected into Q/K (functionally decoder-style autoregressive model)",
+    "num_layers": 6,
+    "hidden_size": 128,
+    "num_attention_heads": 8,
+    "feedforward_dim": 2048,
+    "dropout": 0.1,
+    "activation": "relu",
+    "layer_norm": "post-LN, eps=1e-5",
+    "positional_encoding": "RoPE",
+    "rope_base": 10000.0,
+    "vocab_size": 1247,
+    "weights_file": "optimized/model/Gungnir.pth",
+    "config_file": "optimized/model/config.json",
+    "vocab_file": "optimized/model/vocab.pkl"
+  },
+  "training": {
+    "optimizer": "Adam",
+    "learning_rate": 0.0003,
+    "lr_schedule": "linear warmup for 200 optimizer steps, then cosine decay to min_lr_ratio=0.1 of peak learning rate",
+    "warmup_steps": 200,
+    "min_lr_ratio": 0.1,
+    "gradient_clip": 1.0,
+    "epochs": 50,
+    "ddp_world_size": 2,
+    "global_batch_size": 256,
+    "local_batch_size_per_gpu": 128,
+    "accumulation_steps": 2,
+    "effective_batch_size_per_optimizer_step": 512,
+    "batches_per_epoch": 1024,
+    "optimizer_steps_total": 25600,
+    "sample_weighted_loss": true,
+    "shuffle_seed": "0 + epoch",
+    "measured_training_seconds": 1211.1953484269907,
+    "measured_training_hours": 0.33644315234083075,
+    "epoch1_loss": 2.573431223980151,
+    "epoch50_loss": 1.4542381828650832,
+    "paper_reported": {
+      "learning_rate": 0.001,
+      "batch_size": 512,
+      "epochs": 50,
+      "hardware": "Intel Xeon Gold 6230R 2.10 GHz, 256 GB RAM, 100 Mbps, single NVIDIA RTX 4090 24 GB GPU for both training and inference"
+    }
+  },
+  "inference_and_online_pipeline": {
+    "generator_batch_size": 1024,
+    "generation_group_size": 1024,
+    "max_generation_attempts": 150,
+    "max_length": 9,
+    "temperature": 1.0,
+    "kv_cache": true,
+    "max_idle_passes": 16,
+    "scan_batch_candidates": 100000,
+    "scan_max_wait_seconds": 20.0,
+    "queue_capacity": 200000,
+    "zmap_workers": 2,
+    "mixed_scan": true,
+    "decode_dedup": false,
+    "fixed_raw_budget": false,
+    "scan_bandwidth_mbps": 10,
+    "packet_bytes": 48,
+    "batch_rate_packets_per_second": 26041,
+    "bgp_rate": 10,
+    "as_rate": 0,
+    "batch_targets": 0
+  },
+  "granularity_correction": {
+    "enabled_in_main_runs": true,
+    "candidate_threshold": 1.0,
+    "correction_threshold": 1.0,
+    "probe_round_addresses": 16,
+    "step_rule": "l_c initialized to floor((l_p - l_bgp)/2), halved after every probe round, terminates when l_c < 1; l* records shortest verified-active length, initialized to predicted length",
+    "return_rule": "return shortest actually probed responsive length l*; unverified intermediate lengths are not returned; noise can only under-refine (returned length >= true length)"
+  },
+  "partial_response_refinement": {
+    "enabled": true,
+    "min_hits": 1,
+    "max_depth_nibbles": 4,
+    "max_children_per_node": 2,
+    "budget_units_per_bgp": 8,
+    "global_budget_units": 1024,
+    "fullscan_budget_units": 1024,
+    "fullscan_max_suffix_bits": 8
+  },
+  "online_parameter_feedback": {
+    "enabled": true,
+    "batch_size": 20,
+    "learning_rate": 0.00001,
+    "steps_per_update": 1,
+    "gradient_clip": 1.0,
+    "min_suffix_bits": 1,
+    "flush_partial": true,
+    "keep_checkpoints": false,
+    "trigger_rule": "one Adam step every 20 newly confirmed samples; only Transformer layers are updated, embedding and output projection remain frozen"
+  },
+  "cost_accounting": {
+    "actual_probe_packets_definition": "Gungnir B=50: measured totals.scanner_probes including candidate screening, granularity correction and partial refinement; Luori: measured full probe packets without early stop (plus counterfactual early-stop replay); MAPD: all probe packets sent",
+    "16pack_budget_unit_definition": "16 probe packets = 1 budget unit; actual units = actual_probe_packets / 16",
+    "nominal_16pack_units_efficiency_table": {
+      "Gungnir": "selected_candidates from B=50 budget truncation row",
+      "Luori": "fixed_candidate_cutoff selected_candidates",
+      "MAPD": "units_16 (candidate count)"
+    },
+    "figure_x_axis_16pack_units": {
+      "Gungnir": "selected_candidates (same as nominal_16pack_units)",
+      "Luori": "full probe packets / 16 (actual_16pack_units), in the figure this differs slightly from efficiency-table selected_candidates",
+      "MAPD": "units_16"
+    }
+  },
+  "paper_table_status": {
+    "verified_from_source_data": [
+      "Training dataset statistics (Appendix training details)",
+      "Encoding granularity coverage table (filtered + shortest-cover deduplication)",
+      "ICMPv6 Top-p p=0.95 B=50 headline claim (2,681 routing / 291 AS / 1.43e31 space)",
+      "ICMPv6 Top-p archived run metrics (confirmed/generated/attempts/probes/time/update rounds)",
+      "Appendix detailed multi-protocol table (36 rows)",
+      "Probing efficiency table (12 rows)",
+      "Runtime stage averages and paper total formulas (conditional on stated 6.8 h pre-training)",
+      "Granularity-correction noise sensitivity table (exact DP agrees with 50k Monte-Carlo values within tolerance)"
+    ],
+    "paper_only_legacy_unverified": [
+      "Positional-encoding comparison table (PE_result: Sinusoidal 172/54 vs Rotary 267/72) and paper fig/loss_curves.pdf",
+      "Dataset comparison table (Our FRPlist / Luori FRPlist / Hitlist FRPlist)",
+      "Ecosystem/measurement tables (FRP fingerprints, top organizations, geolocation, SSH/HTTP service measurements) depend on external FRP-watcher measurement data not part of the Gungnir repository"
+    ]
+  },
+  "discrepancies": [
+    {
+      "id": "top_p_main_experiments",
+      "severity": "high",
+      "paper_reported": "Top-p = 0.95 for all main protocols (Section V-C3 and Appendix detailed multi-protocol results)",
+      "verified_actual": "Main TCP/80, TCP/443 and TCP/22 runs use Top-p = 0.98 (source directories online-base16-hexrope-top098-...); only ICMPv6 main run uses Top-p = 0.95, and ICMPv6 sensitivity sweep uses 0.80/0.85/0.90/0.95.",
+      "impact": "Paper text/table captions misstate sampling hyperparameter by 0.03 for three protocols; all reported coverage numbers are internally consistent with the actual 0.98 sources."
+    },
+    {
+      "id": "training_hyperparameters",
+      "severity": "high",
+      "paper_reported": "Adam lr=0.001, batch size=512 for training and inference, single RTX 4090 GPU",
+      "verified_actual": "Adam lr=3e-4 with 200-step linear warmup + cosine decay to 0.1x, DDP world_size=2 (2 GPUs), global batch 256 x accumulation 2 = effective 512 per optimizer step; inference generator_batch_size=1024 and generation_group_size=1024.",
+      "impact": "Paper appendix hyperparameter and hardware descriptions are stale relative to the bundled model/training logs."
+    },
+    {
+      "id": "pretraining_runtime",
+      "severity": "high",
+      "paper_reported": "Pre-training Time = 6.8 h in Table Comparison; totals 10.3/17.4/24.4 h (w/o pipeline), 9.3/14.3/19.3 h (w/ pipeline); speedups 18.4x and 23.3x",
+      "verified_actual": "Bundled training_history.jsonl records 1211.195 s = 0.336 h for 50 epochs on 2-GPU DDP; online stage averages match paper (generation 1.695 h, scanning 1.768 h, feedback 0.0587 h, measured end-to-end 2.475 h).",
+      "impact": "Stage averages and overlap model are verified, but the 6.8 h pre-training constant is unsupported. If replaced with measured 0.336 h, N=5 totals become ~17.94 h (w/o pipeline) and ~12.71 h (w/ pipeline), giving ~25.0x and ~35.4x speedups instead of 18.4x/23.3x."
+    },
+    {
+      "id": "encoding_granularity_filter_scope",
+      "severity": "medium",
+      "paper_reported": "Table reports 427/434/495 routing, 38/38/63 AS, 4.57/4.56/4.56e28 space after filtering and granularity correction",
+      "verified_actual": "Values reproduce exactly when corrected prefixes are filtered with the TCP/80 BGP FRP snapshot (2,429 prefixes, removing candidates contained in or overlapping snapshot prefixes; one base16 /47 supernet containing a snapshot prefix is also removed) and then shortest-cover deduplicated. Unfiltered post-correction metrics are 558/561/628 routing, 58/57/82 AS, 8.54/8.49/8.54e29 space.",
+      "impact": "Table values are correct under the documented filtered union/overlap rule; the generic filter script's equal-or-contained-only rule would retain one extra base16 /47 prefix (496 routing, 1,557 FRPs, 4.565e28 space)."
+    },
+    {
+      "id": "tcp22_filter_window",
+      "severity": "medium",
+      "paper_reported": "All protocol results described as filtered against recent BGP FRP observations without specifying window length",
+      "verified_actual": "TCP22 uses a 1-day FRP-watcher snapshot (2026-12-19, 1,608 prefixes), while TCP80 (2,429), TCP443 (2,494) and ICMPv6 (7,246 incl. low-rate list) use 7-day windows.",
+      "impact": "Cross-protocol filtering stringency differs for TCP22 and should be acknowledged when interpreting its high address-space coverage."
+    },
+    {
+      "id": "up_to_ratio_budget_scope",
+      "severity": "low",
+      "paper_reported": "Compared with Luori, 'up to 2.5x routing, 2.1x AS, 104x space' across all budgets and protocols",
+      "verified_actual": "Those figures are the B_prefix=50 ratios (2.49x, 2.09x, 103.9x). Across all budgets the ratios are larger (up to 7.17x routing at B=10 TCP/80, 3.90x AS at B=10 TCP/22, 382.8x space at B=10 TCP/22). The MAPD >5e6x claim holds across all protocols/budgets (minimum 5.88e6x at B=50 TCP/443).",
+      "impact": "Wording ambiguity only if 'up to' is meant across all budgets; at B=50 the claimed numbers are exact rounded values."
+    },
+    {
+      "id": "legacy_pe_and_dataset_tables",
+      "severity": "medium",
+      "paper_reported": "PE comparison table (Sinusoidal 172/54 vs Rotary 267/72), fig/loss_curves.pdf (w/o PE, Rotary PE, Sinusoidal PE), dataset comparison table (2.69e32/542/7227 etc.)",
+      "verified_actual": "No source artifacts or raw experiment outputs for these legacy results exist in the current workspace; paper values are transcribed for completeness but not independently verified. Note docs/figures/positional_encoding_loss.png is the paper's legacy loss_curves figure, while figures/encoding_training_loss.pdf is a different tokenization (binary/base4/base16) training-loss plot whose source histories are included in encoding_training_history.csv.",
+      "impact": "These claims cannot be reproduced from the bundled data; regenerate or remove before camera-ready if source data cannot be recovered."
+    },
+    {
+      "id": "runtime_n_protocol_count",
+      "severity": "low",
+      "paper_reported": "Runtime table uses N protocol-port combinations up to N=5; text mentions five protocol-port combinations",
+      "verified_actual": "Measured online summaries available in the workspace cover four protocols (ICMPv6, TCP80, TCP443, TCP22): total 1.573/2.872/2.855/2.601 h (average 2.475 h). The 5th combination (e.g. UDP53) is not present in the runtime artifacts, so N=5 totals rely on linear extrapolation of per-protocol averages.",
+      "impact": "Paper uses generic scaling N up to 5; measured averages are based on 4 protocols. Keep N generic or add the missing 5th run."
+    }
+  ]
+}
