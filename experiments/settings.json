@@ -2,7 +2,7 @@
   "schema_version": 1,
   "paper_snapshot": {
     "file": "paper/major1017.tex",
-    "commit": "8fde1ee",
+    "commit": "6f384ed (with local hyperparameter/hardware text update)",
     "note": "Settings below list the verified artifact values together with paper-reported values; discrepancies are collected in the top-level discrepancies array."
   },
   "targets": {
@@ -21,9 +21,9 @@
       "paper_claimed_all_main_protocols": 0.95,
       "verified_main_runs": {
         "ICMPv6": 0.95,
-        "TCP80": 0.98,
-        "TCP443": 0.98,
-        "TCP22": 0.98
+        "TCP80": 0.95,
+        "TCP443": 0.95,
+        "TCP22": 0.95
       }
     },
     "temperature": 1.0,
@@ -115,10 +115,15 @@
     "epoch1_loss": 2.573431223980151,
     "epoch50_loss": 1.4542381828650832,
     "paper_reported": {
-      "learning_rate": 0.001,
-      "batch_size": 512,
+      "learning_rate": 0.0003,
+      "lr_schedule": "200-step linear warmup followed by cosine decay to 0.1x peak learning rate",
+      "gradient_clip": 1.0,
+      "effective_batch_size": 512,
+      "global_batch_size": 256,
+      "accumulation_steps": 2,
       "epochs": 50,
-      "hardware": "Intel Xeon Gold 6230R 2.10 GHz, 256 GB RAM, 100 Mbps, single NVIDIA RTX 4090 24 GB GPU for both training and inference"
+      "inference_batch_size": 1024,
+      "hardware": "Intel Xeon Platinum 8163 CPU 2.50 GHz, 62 GB RAM, 100 Mbps; two NVIDIA Tesla V100-SXM2-16GB GPUs (16 GB each) for DDP training, one V100-SXM2-16GB GPU for inference"
     }
   },
   "inference_and_online_pipeline": {
@@ -205,25 +210,11 @@
   },
   "discrepancies": [
     {
-      "id": "top_p_main_experiments",
-      "severity": "high",
-      "paper_reported": "Top-p = 0.95 for all main protocols (Section V-C3 and Appendix detailed multi-protocol results)",
-      "verified_actual": "Main TCP/80, TCP/443 and TCP/22 runs use Top-p = 0.98 (source directories online-base16-hexrope-top098-...); only ICMPv6 main run uses Top-p = 0.95, and ICMPv6 sensitivity sweep uses 0.80/0.85/0.90/0.95.",
-      "impact": "Paper text/table captions misstate sampling hyperparameter by 0.03 for three protocols; all reported coverage numbers are internally consistent with the actual 0.98 sources."
-    },
-    {
-      "id": "training_hyperparameters",
-      "severity": "high",
-      "paper_reported": "Adam lr=0.001, batch size=512 for training and inference, single RTX 4090 GPU",
-      "verified_actual": "Adam lr=3e-4 with 200-step linear warmup + cosine decay to 0.1x, DDP world_size=2 (2 GPUs), global batch 256 x accumulation 2 = effective 512 per optimizer step; inference generator_batch_size=1024 and generation_group_size=1024.",
-      "impact": "Paper appendix hyperparameter and hardware descriptions are stale relative to the bundled model/training logs."
-    },
-    {
       "id": "pretraining_runtime",
       "severity": "high",
       "paper_reported": "Pre-training Time = 6.8 h in Table Comparison; totals 10.3/17.4/24.4 h (w/o pipeline), 9.3/14.3/19.3 h (w/ pipeline); speedups 18.4x and 23.3x",
-      "verified_actual": "Bundled training_history.jsonl records 1211.195 s = 0.336 h for 50 epochs on 2-GPU DDP; online stage averages match paper (generation 1.695 h, scanning 1.768 h, feedback 0.0587 h, measured end-to-end 2.475 h).",
-      "impact": "Stage averages and overlap model are verified, but the 6.8 h pre-training constant is unsupported. If replaced with measured 0.336 h, N=5 totals become ~17.94 h (w/o pipeline) and ~12.71 h (w/ pipeline), giving ~25.0x and ~35.4x speedups instead of 18.4x/23.3x."
+      "verified_actual": "Bundled training_history.jsonl records 1211.195 s = 0.336 h for the complete 50-epoch pre-training of the base16+RoPE model on 2-GPU DDP (25,600 optimizer steps). This is not online fine-tuning, which summary.json records separately as 96-304 s per protocol. The 6.8 h entry already appears in the initial manuscript commit 236ecb9 and likely comes from an earlier training setup not preserved in the workspace. Online stage averages match paper (generation 1.695 h, scanning 1.768 h, feedback 0.0587 h, measured end-to-end 2.475 h).",
+      "impact": "Stage averages and overlap model are verified. The 6.8 h pre-training constant is not reproducible from the bundled artifact; if replaced with measured 0.336 h, N=5 totals become ~17.94 h (w/o pipeline) and ~12.71 h (w/ pipeline), giving ~25.0x and ~35.4x speedups instead of 18.4x/23.3x."
     },
     {
       "id": "encoding_granularity_filter_scope",

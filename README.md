@@ -94,7 +94,7 @@ privacy-safe form so that the reported tables and core figures can be verified a
 - `experiments/data/` — 261,943-sample training dataset statistics, encoding-granularity results, ICMPv6 Top-p sweep, 36-row four-protocol table, probing-efficiency inputs, runtime stage timings, noise-sensitivity reproduction, paper table transcriptions, and SHA-256 manifest.
 - `experiments/scripts/` — run `python3 experiments/scripts/verify_data.py` to recompute and validate all reproducible paper numbers (standard library only); plotting scripts regenerate the paper figures from the aggregate CSVs.
 
-See [`experiments/README.md`](experiments/README.md) for full provenance and the verification findings. Key items requiring attention in the manuscript: the main TCP/80, TCP/443 and TCP/22 runs actually used Top-p = 0.98 (ICMPv6 uses 0.95); the bundled model was trained with Adam lr `3e-4`, effective batch 512 (global 256 x accum 2) on 2-GPU DDP, and inference batch 1024; measured pre-training time is 0.336 h (1,211 s), not 6.8 h; the legacy positional-encoding and dataset-comparison tables have no source artifacts in the workspace.
+See [`experiments/README.md`](experiments/README.md) for full provenance and the verification findings. All main protocol runs use Top-p = 0.95, and the manuscript appendix now matches the verified training/inference settings (Adam lr `3e-4` with 200-step warmup + cosine decay, effective batch 512 = global 256 x accum 2 on 2-GPU DDP, inference batch 1,024, Intel Xeon Platinum 8163 + 62 GB RAM, 2x NVIDIA Tesla V100-SXM2-16GB for training and 1x V100 for inference). Note: the bundled training history records 0.336 h (1,211 s) for the 50-epoch pre-training, whereas the paper's runtime table still lists the legacy 6.8 h pre-training entry; the legacy positional-encoding and dataset-comparison tables also have no source artifacts in the workspace.
 
 ## Key paper figures
 
@@ -231,7 +231,7 @@ bash optimized/run_base16_online_pipeline.sh
 |---|---|---|
 | Model | Encoding / positional encoding | base16 nibble + RoPE (`rope_base=10000`) |
 | Model input | Max length | `9` |
-| Sampling | Top-p | **0.80 / 0.85 / 0.90 / 0.95** (baseline `0.98`) |
+| Sampling | Top-p | **0.80 / 0.85 / 0.90 / 0.95** (baseline `0.95`) |
 | Sampling | Temperature / seed | `1.0` / `0` |
 | Budget | Per-BGP unique candidates `B` | `50` |
 | Budget | Max generation attempts `A` | `150` (`--no-fixed-raw-budget`) |

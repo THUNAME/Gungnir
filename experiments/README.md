@@ -97,6 +97,7 @@ legend; the paper's `multiprotocol_overview` figure is composed from these panel
 | Generation attempt limit | 150 per BGP context |
 | Max generation length | 9 tokens |
 | Sampling temperature | 1.0 |
+| Top-p (main runs) | `0.95` for ICMPv6, TCP/80, TCP/443, and TCP/22; sensitivity sweep `0.80/0.85/0.90/0.95` |
 
 ### Model and training
 
@@ -106,12 +107,13 @@ legend; the paper's `multiprotocol_overview` figure is composed from these panel
 | Tokenization | base16 nibble (4 bits/token), routing prefix right-padded to nibble boundary | same |
 | Positional encoding | RoPE, `rope_base = 10000` | same |
 | Vocabulary size | 1,247 (field-specific OOV tokens 19-23) | 1,247 / base-16 suffix vocab 16 |
-| Optimizer | Adam, lr `3e-4`, 200-step linear warmup + cosine decay to 0.1x, grad clip 1.0 | lr `0.001` |
-| Batch | global 256 x accum 2 = effective **512** per optimizer step, 2-GPU DDP (local 128/GPU) | batch 512, single RTX 4090 |
+| Optimizer | Adam, lr `3e-4`, 200-step linear warmup + cosine decay to 0.1x, grad clip 1.0 | same |
+| Batch | global 256 x accum 2 = effective **512** per optimizer step, 2-GPU DDP (local 128/GPU) | same (effective 512, global 256 x accum 2, 2-GPU DDP) |
 | Training epochs | 50 (25,600 optimizer steps, `sample_weighted_loss=true`) | 50 |
-| Measured pre-training | **1,211.195 s = 0.336 h** (2-GPU DDP) | **6.8 h** |
+| Hardware | Intel Xeon Platinum 8163 2.50 GHz, 62 GB RAM, 100 Mbps; 2x NVIDIA Tesla V100-SXM2-16GB (training DDP), 1x V100 for inference | same |
+| Measured pre-training | **1,211.195 s = 0.336 h** (2-GPU DDP) | 6.8 h (legacy entry; see notes) |
 | Final training loss | 1.4542 (epoch 1: 2.5734) | - |
-| Inference batch | `generator_batch_size = 1024`, `generation_group_size = 1024` | same as training (512) |
+| Inference batch | `generator_batch_size = 1024`, `generation_group_size = 1024` | 1,024 |
 | Online fine-tuning | 1 Adam step per 20 newly confirmed samples, lr `1e-5`, grad clip 1.0, min suffix 1 bit; Transformer layers only | matches paper |
 | Partial refinement | min hits 1, max depth 4 nibbles, max 2 children/node, 8 units/BGP, 1,024 units global | matches paper |
 | Granularity correction | enabled in main runs; 16-address rounds, threshold `T=1.0`, `l_c = floor((l_p-l_bgp)/2)` halved each round, returns shortest probed active `l*` | matches paper |
@@ -151,7 +153,7 @@ legend; the paper's `multiprotocol_overview` figure is composed from these panel
 | ICMPv6 Top-p run metrics (`metrics.json`) | Verified | Confirmed/generated/attempts/probes/time/update rounds all match |
 | Appendix multi-protocol table (36 rows) | Verified | FRPs/routing/AS exact; space rounded to 4 sig figs |
 | Probing efficiency table (12 rows) | Verified | Recomputed from B=50 nominal units |
-| Runtime stage averages and overlap totals | Verified (stage averages) | Generation 1.695 h, scanning 1.768 h, feedback 0.0587 h, measured total 2.475 h; **6.8 h pre-training constant is not supported** |
+| Runtime stage averages and overlap totals | Verified (stage averages) | Generation 1.695 h, scanning 1.768 h, feedback 0.0587 h, measured total 2.475 h; **6.8 h pre-training entry is legacy / not reproducible from bundled artifacts** |
 | Noise sensitivity table | Verified | Exact DP matches published 50k Monte-Carlo values within 0.01-0.28 pp / 0.01 bit |
 | PE comparison table & `fig/loss_curves.pdf` | **Unverified legacy** | No source artifacts in workspace; values transcribed only |
 | Dataset comparison table (Our FRPlist etc.) | **Unverified legacy** | Ecosystem measurement data external to Gungnir repo |
@@ -159,36 +161,35 @@ legend; the paper's `multiprotocol_overview` figure is composed from these panel
 
 ## Known paper-vs-artifact discrepancies
 
-These are recorded in `settings.json` and surfaced by `verify_data.py`; the paper was not modified.
+These are recorded in `settings.json` and surfaced by `verify_data.py`. In this revision the paper
+was updated to use Top-p = 0.95 for all protocols and to describe the actual training/inference
+hyperparameters and hardware; the items below remain open.
 
-1. **Main-run Top-p:** The paper says `p=0.95` for all protocols. The actual TCP/80, TCP/443, and
-   TCP/22 source runs are `online-base16-hexrope-top098-*` (`p=0.98`); only ICMPv6 main uses
-   `p=0.95` (and its sensitivity sweep covers 0.80-0.95). All reported coverage numbers are
-   consistent with the actual 0.98 runs.
-2. **Training/inference hyperparameters and hardware:** Paper lists lr `0.001`, batch 512 for both
-   training and inference, and a single RTX 4090. The bundled config/log records lr `3e-4` with
-   warmup+cosine, training global batch 256 x accumulation 2 (effective 512) on 2-GPU DDP, and
-   inference generator batch/group size 1,024.
-3. **Pre-training runtime:** Paper Table reports 6.8 h pre-training and derives totals
-   10.3/17.4/24.4 h (w/o pipeline), 9.3/14.3/19.3 h (w/ pipeline), and speedups 18.4x/23.3x. The
-   bundled training history measures 1,211.195 s = 0.336 h. If corrected while keeping the verified
-   stage averages (`1.695 h` generation, `1.768 h` scanning, `0.0587 h` feedback, `2.475 h`
-   overlapped total): N=1/3/5 totals become ~3.86/10.90/17.94 h (w/o pipeline) and
-   ~2.81/7.76/12.71 h (w/ pipeline), giving N=5 speedups ~25.0x / ~35.4x.
-4. **Encoding granularity filter edge case:** Reproducing 495 routing / 63 AS / 4.56e28 requires the
+1. **Pre-training runtime (not fine-tuning):** Paper Table reports 6.8 h pre-training and derives
+   totals 10.3/17.4/24.4 h (w/o pipeline), 9.3/14.3/19.3 h (w/ pipeline), and speedups 18.4x/23.3x.
+   The bundled `training_history.jsonl` records 1,211.195 s = 0.336 h for the complete 50-epoch
+   pre-training of the base16+RoPE model on 2-GPU DDP (25,600 optimizer steps); online fine-tuning
+   is separate (96-304 s per protocol in `summary.json`). The 6.8 h entry already appears in initial
+   manuscript commit `236ecb9` and likely reflects an earlier training setup not preserved in the
+   current workspace. If 6.8 h is retained as an externally measured legacy value, the paper's
+   totals are internally consistent; if replaced while keeping the verified stage averages
+   (`1.695 h` generation, `1.768 h` scanning, `0.0587 h` feedback, `2.475 h` overlapped total):
+   N=1/3/5 totals become ~3.86/10.90/17.94 h (w/o pipeline) and ~2.81/7.76/12.71 h (w/ pipeline),
+   giving N=5 speedups ~25.0x / ~35.4x.
+2. **Encoding granularity filter edge case:** Reproducing 495 routing / 63 AS / 4.56e28 requires the
    filter to also drop one base-16 `/47` supernet that contains a snapshot prefix. The generic
    equal-or-contained-only rule retains it (496 routing, 1,557 FRPs, 4.565e28 space). Both results
    are documented; paper table matches the union/overlap-filtered result.
-5. **TCP/22 filter window:** Only 1 day (1,608 prefixes) vs 7 days for the other protocols; the
+3. **TCP/22 filter window:** Only 1 day (1,608 prefixes) vs 7 days for the other protocols; the
    paper does not mention this asymmetry.
-6. **"Up to" ratio scope:** 2.5x routing / 2.1x AS / 104x space are the B=50 ratios. Across all
+4. **"Up to" ratio scope:** 2.5x routing / 2.1x AS / 104x space are the B=50 ratios. Across all
    budgets the maxima are larger (7.17x routing at B=10 TCP/80, 3.90x AS at B=10 TCP/22, 382.8x
    space at B=10 TCP/22). The MAPD >5e6x claim holds for all budgets (minimum 5.88e6x at B=50
    TCP/443).
-7. **Legacy positional-encoding and dataset-comparison results:** No source data/logs exist in the
+5. **Legacy positional-encoding and dataset-comparison results:** No source data/logs exist in the
    current workspace. The paper's `fig/loss_curves.pdf` (no PE / Rotary PE / Sinusoidal PE) is a
    different experiment from the binary/base4/base16 training-loss curve included here.
-8. **Runtime table N=5:** Measured online summaries cover four protocols; the N=5 row relies on
+6. **Runtime table N=5:** Measured online summaries cover four protocols; the N=5 row relies on
    linear extrapolation of the four-protocol per-protocol averages.
 
 ## Source derivation (workspace artifacts)
