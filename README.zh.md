@@ -90,7 +90,7 @@
 `experiments/` 目录以聚合、无隐私泄露的形式收录论文实验数据与设定，便于校验并重新生成论文表格与核心图：
 
 - `experiments/settings.json`：已核实的目标规模、模型/训练/推理/探测设定、成本口径，以及可机读的论文与产物差异清单。
-- `experiments/data/`：261,943 条训练数据统计、编码粒度结果、ICMPv6 Top-p 扫描、36 行四协议对比、探测效率输入、运行阶段耗时、噪声敏感性复现、论文表格转录与 SHA-256 清单。
+- `experiments/data/`：261,943 条训练数据统计、编码粒度结果、ICMPv6 Top-p 扫描、36 行四协议对比、探测效率输入、运行阶段耗时、噪声敏感性复现、聚合活跃型指纹分布（270,258 条 BGP 前缀的 88 种模式）、论文表格转录与 SHA-256 清单。
 - `experiments/scripts/`：运行 `python3 experiments/scripts/verify_data.py` 即可重算并校验论文中所有可复现数字（仅依赖标准库）；绘图脚本可由聚合 CSV 重新生成论文图。
 
 完整来源说明与核查结论见 [`experiments/README.md`](experiments/README.md)。所有主协议实验均使用 Top-p = 0.95，论文附录已同步更新为已核实的训练/推理设置（Adam lr `3e-4`，200 步线性预热后余弦衰减，有效 batch 512 = global 256 × accum 2，2-GPU DDP，推理 batch 1,024；Intel Xeon Platinum 8163 + 62 GB 内存；训练使用 2 块 NVIDIA Tesla V100-SXM2-16GB，推理使用 1 块 V100）。注意：随附训练历史记录完整 50 epoch 预训练耗时为 0.336 h（1,211 s），论文运行时表中仍保留旧版 6.8 h 预训练条目；位置编码对比表与数据集对比表为旧版结果，当前工作区无源数据。

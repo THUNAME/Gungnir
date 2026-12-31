@@ -166,6 +166,33 @@
       ],
       "derivation": "Transcribed noise-sensitivity table.",
       "verification_status": "verified_within_50k_mc_tolerance"
+    },
+    {
+      "path": "data/fingerprint_patterns.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "fingerprint_scan_20261230 (41-combination BGP-prefix scan; confirmed-FRP lists unioned with FRP-watcher server_routing 2026-12-29 snapshot; raw prefix lists not shipped)"
+      ],
+      "derivation": "Group the 270,258 BGP-announced routing prefixes (BGP snapshot 2026-12-12, 270,262 minus 4 too-specific prefixes) by the set of protocol-port combinations that respond: ICMPv6 + Nmap Top-20 TCP + Nmap Top-20 UDP (41 combinations). Keep the empty pattern (rank 0) and the 88 non-empty patterns sorted by count; typical_type lists the top-2 organizations per pattern from public AS-registry metadata.",
+      "verification_status": "verified_against_paper_table"
+    },
+    {
+      "path": "data/fingerprint_port_counts.csv",
+      "kind": "aggregate_csv",
+      "source_artifacts": [
+        "derived from data/fingerprint_patterns.csv"
+      ],
+      "derivation": "Sum pattern counts over patterns containing each protocol-port label (22 columns: ICMPv6, TCP/21..TCP/8080, UDP/53).",
+      "verification_status": "verified_against_aggregate"
+    },
+    {
+      "path": "data/paper/table_fingerprint.csv",
+      "kind": "paper_table_transcription",
+      "source_artifacts": [
+        "paper/major1017.tex Table fingerprints (Table VIII)"
+      ],
+      "derivation": "Transcription of the paper's top-20 fingerprint table: empty row (263,111), ranks 1..20 (6,908 total) with 22 port checkmark columns and typical organizations, plus the Other row (68 patterns, 239 prefixes).",
+      "verification_status": "verified_against_aggregate_data"
     }
   ],
   "discrepancies_summary": [
@@ -184,10 +211,11 @@
       "python3 experiments/scripts/plot_multiprotocol_overview.py --output-dir experiments/figures",
       "python3 experiments/scripts/plot_encoding_training_loss.py --output-dir experiments/figures"
     ],
-    "plot_dependency": "matplotlib>=3.5 (verification scripts are standard-library only)"
+    "plot_dependency": "matplotlib>=3.5 (verification scripts are standard-library only)",
+    "fingerprint_command": "python3 experiments/scripts/reproduce_fingerprint_table.py"
   },
   "file_checksums": {
-    "experiments/README.md": "f44e13cea5f6cec009cf37b99eae4b4d3ee90e5ef9355663aaa763b37c3ff556",
+    "experiments/README.md": "dab3c47336afc85c63916a0757583f6d9aaf099718fdae6963af889fa303adb8",
     "experiments/data/encoding_granularity.csv": "39ca3f6e439d2d7f29951d033efdf26b13398e264a4c8b4d4408337beb03a41c",
     "experiments/data/encoding_training_history.csv": "69c24debce53b607382e2f5144fe2380f15d995c6ca6c8d77d0e9d42e8cada2d",
     "experiments/data/icmpv6_top_p_metrics.csv": "91a48317f955de1fc34fbc73224fe89be96b42a7b4d77d4e8a286f5144f2967d",
@@ -208,7 +236,7 @@
     "experiments/scripts/plot_icmpv6_budget_correction.py": "551cec0122fa71ebe1a987b50fb70c3efe808f15b1057dec02b8b07d43a9ace0",
     "experiments/scripts/plot_multiprotocol_overview.py": "1326f9902e145beb97afcc3cf75b38638c6aae1598de4e1cfb3930fd65710a1f",
     "experiments/scripts/reproduce_noise_sensitivity.py": "2d96bc8372850fccea0c59187e3e4b3456313e6c6986402f41dbaf349e6ded05",
-    "experiments/scripts/verify_data.py": "c26dc1987fe77612fca6c7facec135c9ff1f7eefd4c6dc0ff66908b415a2e12e",
+    "experiments/scripts/verify_data.py": "49527906c025eced305945d0fab3ce30efdc27b94fcd952e784c27cb2cabb70c",
     "experiments/settings.json": "f333c4f52aa9a14afbc1245d1862c1ce93ba5f0fb7942a49f7c7112fe99a008a",
     "optimized/model/config.json": "3ef659a05055f83db99a0bc1c1078b246b21389f19769c4ba068d75e3cced355",
     "optimized/model/training_history.jsonl": "26fc74e37a4e633ebd47a58fb75672825a6f6122d8535f4b0031d196a5c93c81",
@@ -216,6 +244,10 @@
     "optimized/model/vocab.pkl": "3c4e492890b1b955fa264aa70097fa684480fccd6fe1b80eaf44bb1c5f2c2120",
     "optimized/results/ICMPv6-top-p-20261224/metrics.json": "8063db10de8f8053e861916f762690c23c5c4fcf081b6135887d7011af9e6c81",
     "original/vocab_Gungnir.csv": "7b41cc21781e441a8711a0e0aa41283a9aa853c17a309e5932cc52f908da9cff",
-    "original/data/Population_Gungnir_sample.csv": "2d605b0c31edd8e6cc6b51b5bda1382aa086d4aeb90e5d6b0ae836e18a5ff497"
+    "original/data/Population_Gungnir_sample.csv": "2d605b0c31edd8e6cc6b51b5bda1382aa086d4aeb90e5d6b0ae836e18a5ff497",
+    "experiments/data/fingerprint_patterns.csv": "b645537864a3ed392389014e625335ff324db65da5a055e26757e2343509bce4",
+    "experiments/data/fingerprint_port_counts.csv": "7e0420e0b522408fab584aac00b1c8c6e6eef7f16c08af553f62b1e37159eb5a",
+    "experiments/data/paper/table_fingerprint.csv": "a0ba1add2261f9b0af531947ee8283c8a5eca7234c426246893210b76b7d810c",
+    "experiments/scripts/reproduce_fingerprint_table.py": "d8585b0d017e10bc6118bc56a6b1174b59ab0d98de50a1fe717e00163fc0d900"
   }
 }

@@ -10,8 +10,8 @@ intentionally excluded. Consequently:
 
 - **Fully reproducible from this package:** all paper evaluation tables/figures that are built from
   aggregate counts and costs (encoding granularity, ICMPv6 Top-p sweep, four-protocol coverage,
-  probing efficiency, runtime stage averages, granularity-correction noise model), plus the
-  binary/base4/base16 training-loss curve.
+  probing efficiency, runtime stage averages, granularity-correction noise model, active-type
+  fingerprint distribution), plus the binary/base4/base16 training-loss curve.
 - **Not reproducible end-to-end from this package:** re-running filtering from raw confirmed
   prefixes, live probing, or the legacy positional-encoding/dataset-comparison experiments whose
   source artifacts no longer exist in the workspace (see Known discrepancies).
@@ -32,6 +32,8 @@ experiments/
 │   ├── multiprotocol_results.csv       # 36 rows: Gungnir/Luori/MAPD across 4 protocols x 3 budgets
 │   ├── runtime_stages.csv              # measured B=50 stage timings per protocol
 │   ├── noise_sensitivity.csv           # paper values vs exact-DP reproduction
+│   ├── fingerprint_patterns.csv        # 88 active port-set patterns over 270,258 BGP prefixes (+ empty row)
+│   ├── fingerprint_port_counts.csv     # per-port prefix counts over the same 270,258 prefixes
 │   ├── source_manifest.json            # provenance, derivation rules, SHA-256 checksums, audit notes
 │   └── paper/
 │       ├── table_encoding_granularity.csv
@@ -40,10 +42,12 @@ experiments/
 │       ├── table_runtime.csv
 │       ├── table_pe_comparison.csv
 │       ├── table_dataset_comparison.csv
+│       ├── table_fingerprint.csv
 │       └── table_noise_sensitivity.csv
 └── scripts/
     ├── verify_data.py                  # stdlib-only validation & table recomputation
     ├── reproduce_noise_sensitivity.py  # exact DP + optional Monte Carlo replay
+    ├── reproduce_fingerprint_table.py  # recompute/verify Table VIII from aggregate CSVs
     ├── plot_icmpv6_budget_correction.py
     ├── plot_multiprotocol_overview.py
     └── plot_encoding_training_loss.py
@@ -157,7 +161,8 @@ legend; the paper's `multiprotocol_overview` figure is composed from these panel
 | Noise sensitivity table | Verified | Exact DP matches published 50k Monte-Carlo values within 0.01-0.28 pp / 0.01 bit |
 | PE comparison table & `fig/loss_curves.pdf` | **Unverified legacy** | No source artifacts in workspace; values transcribed only |
 | Dataset comparison table (Our FRPlist etc.) | **Unverified legacy** | Ecosystem measurement data external to Gungnir repo |
-| Ecosystem/measurement tables (fingerprints, geolocation, SSH/HTTP, etc.) | Out of scope | Depend on FRP-watcher raw measurement data; not shipped |
+| Active-type fingerprint table (Table VIII) | Verified (aggregate) | 88 non-empty patterns over 270,258 BGP prefixes: 263,111 empty + 7,147 responsive; top-20 cover 6,908 and the remaining 68 cover 239; raw prefix lists not shipped |
+| Ecosystem/measurement tables (geolocation, SSH/HTTP, etc.) | Out of scope | Depend on FRP-watcher raw measurement data; not shipped |
 
 ## Known paper-vs-artifact discrepancies
 
@@ -213,6 +218,12 @@ workspace) and SHA-256 hashes of the generated files. Summary of derivations:
 - `runtime_stages.csv` ← `gungnir-base16-hexrope/online-results/*/summary.json` (four main runs)
 - `noise_sensitivity.csv` ← exact dynamic program of Algorithm 1; paper values in
   `data/paper/table_noise_sensitivity.csv`
+- `fingerprint_patterns.csv` ← aggregate of the 41-combination scan over 270,258 BGP-announced
+  prefixes (ICMPv6 + Nmap Top-20 TCP + Nmap Top-20 UDP, confirmed-FRP sets unioned with the
+  FRP-watcher `server_routing` 2026-12-29 snapshot), counted by active port-set and annotated
+  with the top-2 organizations per pattern; per-port sums in `fingerprint_port_counts.csv`;
+  `data/paper/table_fingerprint.csv` transcribes the paper's top-20 table (empty + top-20 +
+  Other rows)
 
 If you have authorized raw seed/BGP data and ZMapv6 access, use the repository's `original/` or
 `optimized/` pipelines to rerun the end-to-end measurements; this directory focuses on making the

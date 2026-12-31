@@ -468,6 +468,80 @@ def check_multiprotocol_metadata(rep: Report) -> None:
     rep.check(all_ok, "ICMPv6 Top-p run summary matches bundled archived metrics.json for all four p values")
 
 
+def check_fingerprint(rep: Report) -> None:
+    """Verify the aggregate active-type fingerprint data behind Table VIII."""
+    patterns = read_csv(DATA / "fingerprint_patterns.csv")
+    patterns.sort(key=lambda r: int(r["rank"]))
+    rep.check(len(patterns) == 89,
+              "fingerprint_patterns.csv has 89 rows (empty + 88 active patterns)")
+    empty = patterns[0]
+    active = patterns[1:]
+    rep.check(
+        int(empty["rank"]) == 0 and int(empty["count"]) == 263111 and empty["pattern"] == ""
+        and sum(int(r["count"]) for r in active) == 7147
+        and sum(int(r["count"]) for r in patterns) == 270258,
+        "fingerprint aggregate: 263,111 empty + 7,147 responsive = 270,258 prefixes",
+    )
+    rep.check(
+        len(active) == 88
+        and all(int(r["rank"]) == i for i, r in enumerate(active, 1))
+        and all(int(active[i]["count"]) >= int(active[i + 1]["count"]) for i in range(87))
+        and all(int(r["n_ports"]) == len([p for p in r["pattern"].split(";") if p]) for r in active),
+        "88 non-empty fingerprint patterns ordered by descending count",
+    )
+    top = active[:20]
+    rest = active[20:]
+    rep.check(sum(int(r["count"]) for r in top) == 6908 and len(rest) == 68
+              and sum(int(r["count"]) for r in rest) == 239,
+              "top-20 fingerprints cover 6,908 prefixes; remaining 68 cover 239")
+
+    labels = ["ICMPv6"] + [f"TCP/{p}" for p in (21, 22, 23, 25, 53, 80, 110, 111, 135, 139,
+                                                143, 443, 445, 993, 995, 1723, 3306, 3389,
+                                                5900, 8080)] + ["UDP/53"]
+    derived = {label: 0 for label in labels}
+    for r in active:
+        for label in filter(None, r["pattern"].split(";")):
+            derived[label] += int(r["count"])
+    port_rows = {r["port"]: int(r["prefixes"]) for r in read_csv(DATA / "fingerprint_port_counts.csv")}
+    rep.check(port_rows == derived and derived["UDP/53"] == 59,
+              "fingerprint_port_counts.csv matches per-port sums; 59 prefixes contain UDP/53")
+
+    def col_label(col: str) -> str:
+        if col == "icmpv6":
+            return "ICMPv6"
+        if col.startswith("tcp_"):
+            return "TCP/" + col[4:]
+        return "UDP/" + col[4:]
+
+    table = read_csv(PAPER / "table_fingerprint.csv")
+    ok = len(table) == 22
+    if ok:
+        port_cols = [c for c in table[0] if col_label(c) in labels]
+        empty_row = table[0]
+        ok = (empty_row["row_id"] == "empty" and int(empty_row["count"]) == 263111
+              and all(int(empty_row[c]) == 0 for c in port_cols))
+        for i, r in enumerate(top, 1):
+            row = table[i]
+            ports = set(r["pattern"].split(";"))
+            ok = ok and row["row_id"] == str(i) and int(row["count"]) == int(r["count"])
+            ok = ok and row["typical_type"] == r["typical_type"]
+            ok = ok and all(int(row[c]) == (1 if col_label(c) in ports else 0)
+                            for c in port_cols)
+        other = table[-1]
+        ok = (ok and other["row_id"] == "other" and int(other["count"]) == 239
+              and other["typical_type"] == "Other (68 patterns)"
+              and all(other[c] == "" for c in port_cols))
+    rep.check(ok, "paper/table_fingerprint.csv matches the aggregate patterns row by row")
+
+    by_pattern = {r["pattern"]: int(r["count"]) for r in active}
+    rep.check(
+        by_pattern.get("ICMPv6") == 3321
+        and by_pattern.get("ICMPv6;TCP/80;TCP/443") == 1233
+        and by_pattern.get("ICMPv6;TCP/22") == 892,
+        "paper text fingerprint counts match aggregate (3,321 / 1,233 / 892)",
+    )
+
+
 def check_manifest(rep: Report) -> None:
     manifest_path = DATA / "source_manifest.json"
     if not manifest_path.exists():
@@ -514,6 +588,8 @@ def main() -> int:
     check_runtime(rep)
     print("== granularity-correction noise ==")
     check_noise(rep)
+    print("== active-type fingerprint ==")
+    check_fingerprint(rep)
     print("== legacy / audit items ==")
     check_legacy(rep)
     check_multiprotocol_metadata(rep)
